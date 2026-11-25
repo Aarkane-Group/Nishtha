@@ -1,13 +1,13 @@
 <?php
-/** Data access mirroring src/lib/*.functions.ts, reading from the live database. */
+/** Data access mirroring src/lib/*.functions.ts, reading from the local MySQL database. */
 
 function get_catalogue(): array
 {
     static $c;
     return $c ??= [
-        'categories' => sb_get('product_categories?select=*&published=eq.true&order=sort_order'),
-        'types'      => sb_get('product_types?select=*&published=eq.true&order=sort_order'),
-        'variants'   => sb_get('product_variants?select=*&published=eq.true&order=sort_order'),
+        'categories' => db_get('product_categories?select=*&published=eq.true&order=sort_order'),
+        'types'      => db_get('product_types?select=*&published=eq.true&order=sort_order'),
+        'variants'   => db_get('product_variants?select=*&published=eq.true&order=sort_order'),
     ];
 }
 
@@ -44,7 +44,7 @@ function get_catalogue_detail(string $cat, ?string $type = null, ?string $varian
     unset($rec);
     $owner = $v ?? $t ?? $category;
     $ownerType = $v ? 'product_variant' : ($t ? 'product_type' : 'category');
-    $faqs = sb_get('content_faqs?select=question,answer&owner_type=eq.' . $ownerType . '&owner_id=eq.' . rawurlencode($owner['id']) . '&published=eq.true&order=sort_order');
+    $faqs = db_get('content_faqs?select=question,answer&owner_type=eq.' . $ownerType . '&owner_id=eq.' . rawurlencode($owner['id']) . '&published=eq.true&order=sort_order');
     // Section-based pages take their FAQs from the visible faq sections instead.
     if (is_array($owner['sections'] ?? null)) {
         $faqs = [];
@@ -63,7 +63,7 @@ function get_catalogue_detail(string $cat, ?string $type = null, ?string $varian
 
 function get_legacy_redirect(string $path): ?array
 {
-    $rows = sb_get('slug_redirects?select=new_path,status_code&active=eq.true&old_path=eq.' . rawurlencode(rtrim($path, '/')) . '&limit=1');
+    $rows = db_get('slug_redirects?select=new_path,status_code&active=eq.true&old_path=eq.' . rawurlencode(rtrim($path, '/')) . '&limit=1');
     return $rows[0] ?? null;
 }
 
@@ -71,7 +71,7 @@ function get_website_content(): array
 {
     static $w;
     if ($w === null) {
-        $rows = sb_get('site_settings?select=website_content&id=eq.1');
+        $rows = db_get('site_settings?select=website_content&id=eq.1');
         $w = is_array($rows[0]['website_content'] ?? null) ? $rows[0]['website_content'] : [];
     }
     return $w;
@@ -80,12 +80,12 @@ function get_website_content(): array
 function get_public_settings(): array
 {
     static $s;
-    return $s ??= (sb_get('site_settings?select=ga_measurement_id,ga_enabled,clarity_project_id,clarity_enabled,gtm_container_id,gtm_enabled,google_site_verification,bing_site_verification,cookie_consent_enabled,recaptcha_enabled,recaptcha_site_key&id=eq.1')[0] ?? []);
+    return $s ??= (db_get('site_settings?select=ga_measurement_id,ga_enabled,clarity_project_id,clarity_enabled,gtm_container_id,gtm_enabled,google_site_verification,bing_site_verification,cookie_consent_enabled,recaptcha_enabled,recaptcha_site_key&id=eq.1')[0] ?? []);
 }
 
 function get_page_seo(string $path): ?array
 {
-    $rows = sb_get('page_seo?select=path,meta_title,meta_description,keywords,og_image,canonical_url,noindex,og_title,og_description,robots_follow,focus_keyword,schema_type&path=eq.' . rawurlencode($path) . '&limit=1');
+    $rows = db_get('page_seo?select=path,meta_title,meta_description,keywords,og_image,canonical_url,noindex,og_title,og_description,robots_follow,focus_keyword,schema_type&path=eq.' . rawurlencode($path) . '&limit=1');
     return $rows[0] ?? null;
 }
 
@@ -97,12 +97,12 @@ function published_filter(): string
 
 function get_published_posts(): array
 {
-    return sb_get('blog_posts?select=*&' . published_filter() . '&order=published_at.desc');
+    return db_get('blog_posts?select=*&' . published_filter() . '&order=published_at.desc');
 }
 
 function get_published_post(string $slug): ?array
 {
-    $rows = sb_get('blog_posts?select=*&slug=eq.' . rawurlencode($slug) . '&' . published_filter() . '&limit=1');
+    $rows = db_get('blog_posts?select=*&slug=eq.' . rawurlencode($slug) . '&' . published_filter() . '&limit=1');
     $p = $rows[0] ?? null;
     if ($p && ($p['content_format'] ?? '') === 'html') {
         $p['content'] = clean_html($p['content']);

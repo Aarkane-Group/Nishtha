@@ -1,2 +1,4 @@
 storage/cache/*
 storage/*.sqlite
+uploads/*
+!uploads/.htaccess

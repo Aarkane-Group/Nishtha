@@ -8,7 +8,7 @@ const BTN_OUTLINE_HERO_LG = BTN_BASE . ' border shadow-sm h-10 px-8 border-steel
 function nav_items(): array
 {
     return [
-        ['/', 'Home'], ['/about', 'About Us'], ['/products', 'Product'], ['/valve-automation', 'Valve Automation'],
+        ['/', 'Home'], ['/about', 'About Us'], ['/products', 'Product'], ['/valve-automation', 'Valve Automation'], ['/services', 'Services'],
         ['/industries', 'Industries'], ['/blog', 'Blog'], ['/contact', 'Contact'],
     ];
 }
@@ -74,7 +74,7 @@ function mega_menu(array $catalogue): string
                   </div>
                   <?php endforeach; ?>
                 </div>
-                <?php if (!empty($c['image_url'])): ?><img src="<?= e(url($c['image_url'])) ?>" alt="<?= e($c['name']) ?>" class="hidden h-40 w-40 object-contain lg:block" loading="lazy"><?php endif; ?>
+                <?php if (!empty($c['image_url'])): ?><?= img_tag($c['image_url'], $c['name'], 'hidden h-40 w-40 object-contain lg:block') ?><?php endif; ?>
               </div>
               <a href="<?= url('/products/' . rawurlencode($c['slug'])) ?>" class="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-primary">View all <?= e($c['name']) ?> <?= icon('chevron-right', 'size-4') ?></a>
             </div>
@@ -148,7 +148,7 @@ function site_footer(): string
     $s = site();
     ob_start(); ?>
     <footer class="surface-steel mt-24">
-      <div class="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-4">
+      <div class="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-5">
         <div class="md:col-span-2">
           <p class="font-display text-lg font-bold"><?= e($s['legalName']) ?></p>
           <p class="mt-3 max-w-md text-sm text-steel-foreground/75"><?= e($s['description']) ?></p>
@@ -157,8 +157,19 @@ function site_footer(): string
         <div>
           <p class="font-display text-sm font-bold uppercase tracking-[0.16em]">Explore</p>
           <ul class="mt-4 space-y-2 text-sm text-steel-foreground/75">
-            <?php foreach ([['/products', 'Valves &amp; Fittings'], ['/valve-automation', 'Valve Automation'], ['/industries', 'Industries Served'], ['/about', 'About Us'], ['/blog', 'Blog'], ['/contact', 'Request a Quote']] as [$to, $label]): ?>
+            <?php foreach ([['/products', 'Valves &amp; Fittings'], ['/valve-automation', 'Valve Automation'], ['/services', 'Valve Services'], ['/industries', 'Industries Served'], ['/about', 'About Us'], ['/blog', 'Blog'], ['/contact', 'Request a Quote']] as [$to, $label]): ?>
             <li><a href="<?= url($to) ?>" class="hover:text-steel-foreground"><?= $label ?></a></li>
+            <?php endforeach; ?>
+          </ul>
+        </div>
+        <div>
+          <p class="font-display text-sm font-bold uppercase tracking-[0.16em]">Products &amp; services</p>
+          <ul class="mt-4 space-y-2 text-sm text-steel-foreground/75">
+            <?php foreach (get_catalogue()['categories'] as $c): ?>
+            <li><a href="<?= url('/products/' . rawurlencode($c['slug'])) ?>" class="hover:text-steel-foreground"><?= e($c['name']) ?></a></li>
+            <?php endforeach; ?>
+            <?php foreach (services() as $sv): ?>
+            <li><a href="<?= url('/' . $sv['slug']) ?>" class="hover:text-steel-foreground"><?= e($sv['name']) ?></a></li>
             <?php endforeach; ?>
           </ul>
         </div>
@@ -182,6 +193,37 @@ function site_footer(): string
     <?php return ob_get_clean();
 }
 
+/** Site-wide structured data: the business (Organization + LocalBusiness) and the WebSite. */
+function site_schema(): array
+{
+    $s = site();
+    $seo = cfg('seo', []);
+    $base = $s['url'];
+    $org = [
+        '@context' => 'https://schema.org', '@type' => ['Organization', 'LocalBusiness'], '@id' => $base . '/#organization',
+        'name' => $s['legalName'], 'alternateName' => $s['name'], 'url' => $base . '/', 'logo' => abs_url($s['logo']),
+        'image' => abs_url($seo['default_og_image'] ?? $s['logo']), 'description' => $s['description'],
+        'foundingDate' => (string) $s['foundedYear'], 'email' => $s['email'], 'telephone' => $s['phone'],
+        'address' => array_filter(['@type' => 'PostalAddress', 'streetAddress' => $seo['street_address'] ?? null, 'addressLocality' => $s['city'],
+            'addressRegion' => $s['state'], 'postalCode' => $seo['postal_code'] ?? null, 'addressCountry' => 'IN']),
+        'areaServed' => $seo['area_served'] ?? 'India',
+        'contactPoint' => [['@type' => 'ContactPoint', 'telephone' => $s['phone'], 'email' => $s['email'], 'contactType' => 'sales', 'areaServed' => 'IN', 'availableLanguage' => ['English', 'Hindi', 'Gujarati']]],
+    ];
+    if (!empty($seo['geo']['lat']) && !empty($seo['geo']['lng'])) {
+        $org['geo'] = ['@type' => 'GeoCoordinates', 'latitude' => $seo['geo']['lat'], 'longitude' => $seo['geo']['lng']];
+    }
+    if (!empty($seo['opening_hours'])) {
+        $org['openingHours'] = array_values($seo['opening_hours']);
+    }
+    $sameAs = array_values(array_filter($seo['same_as'] ?? [], fn($u) => is_string($u) && preg_match('#^https://#', $u)));
+    if ($sameAs) {
+        $org['sameAs'] = $sameAs;
+    }
+    $website = ['@context' => 'https://schema.org', '@type' => 'WebSite', '@id' => $base . '/#website', 'url' => $base . '/', 'name' => $s['name'],
+        'alternateName' => $s['legalName'], 'inLanguage' => 'en-IN', 'publisher' => ['@id' => $base . '/#organization']];
+    return [$org, $website];
+}
+
 function render_head(array $head): string
 {
     $s = site();
@@ -195,9 +237,28 @@ function render_head(array $head): string
     if (!empty($head['keywords'])) {
         $out .= '<meta name="keywords" content="' . e($head['keywords']) . '">';
     }
-    $og = ['og:site_name' => $s['name'], 'og:type' => 'website', 'twitter:card' => 'summary_large_image'] + ($head['og'] ?? []);
+    $seo = cfg('seo', []);
+    $og = ['og:site_name' => $s['name'], 'og:locale' => 'en_IN', 'og:type' => 'website', 'twitter:card' => 'summary_large_image'] + ($head['og'] ?? []);
+    $og['og:title'] ??= $title;
+    $og['og:description'] ??= $desc;
+    if (!empty($head['canonical'])) {
+        $og['og:url'] ??= $head['canonical'];
+    }
+    if (empty($og['og:image']) && ($img = abs_url($seo['default_og_image'] ?? null))) {
+        $og['og:image'] = $img;
+        $og['og:image:alt'] = $seo['default_og_image_alt'] ?? $s['name'];
+    }
+    $og['og:image:alt'] ??= isset($og['og:image']) ? $og['og:title'] : null;
+    $og['twitter:title'] ??= $og['og:title'];
+    $og['twitter:description'] ??= $og['og:description'];
+    if (!empty($og['og:image'])) {
+        $og['twitter:image'] ??= $og['og:image'];
+    }
     foreach ($og as $k => $v) {
-        $out .= '<meta ' . (str_starts_with($k, 'og:') ? 'property' : 'name') . '="' . e($k) . '" content="' . e($v) . '">';
+        if ($v === null || $v === '') {
+            continue;
+        }
+        $out .= '<meta ' . (preg_match('/^(og|article):/', $k) ? 'property' : 'name') . '="' . e($k) . '" content="' . e($v) . '">';
     }
     if (!empty($head['canonical'])) {
         $out .= '<link rel="canonical" href="' . e($head['canonical']) . '">';
@@ -209,12 +270,7 @@ function render_head(array $head): string
     if (!empty($settings['bing_site_verification'])) {
         $out .= '<meta name="msvalidate.01" content="' . e($settings['bing_site_verification']) . '">';
     }
-    $org = [
-        '@context' => 'https://schema.org', '@type' => 'Organization', 'name' => $s['legalName'], 'alternateName' => $s['name'],
-        'description' => $s['description'], 'foundingDate' => (string) $s['foundedYear'], 'email' => $s['email'], 'telephone' => $s['phone'],
-        'address' => ['@type' => 'PostalAddress', 'addressLocality' => $s['city'], 'addressRegion' => $s['state'], 'addressCountry' => 'IN'],
-    ];
-    foreach (array_merge([$org], $head['jsonld'] ?? []) as $schema) {
+    foreach (array_merge(site_schema(), $head['jsonld'] ?? []) as $schema) {
         $out .= '<script type="application/ld+json">' . str_replace('</', '<\/', json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) . '</script>';
     }
     return $out;
@@ -229,8 +285,6 @@ function render_layout(array $head, string $content, ?int $status = null): void
     $settings = get_public_settings();
     $js = [
         'base' => base_path(),
-        'supabaseUrl' => cfg('supabase_url'),
-        'supabaseKey' => cfg('supabase_key'),
         'consentRequired' => !empty($settings['cookie_consent_enabled']),
         'ga' => !empty($settings['ga_enabled']) ? ($settings['ga_measurement_id'] ?? null) : null,
         'clarity' => !empty($settings['clarity_enabled']) ? ($settings['clarity_project_id'] ?? null) : null,
@@ -243,7 +297,7 @@ function render_layout(array $head, string $content, ?int $status = null): void
 <head>
 <?= render_head($head) ?>
 
-<link rel="icon" href="<?= url('/favicon.ico') ?>" type="image/x-icon">
+<link rel="icon" href="<?= url('/favicon.ico') ?>" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="<?= url('/images/favicon-32x32.png') ?>"><link rel="icon" type="image/png" sizes="192x192" href="<?= url('/images/icon-192.png') ?>"><link rel="apple-touch-icon" href="<?= url('/images/apple-touch-icon.png') ?>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&amp;family=Barlow:wght@400;500;600;700&amp;display=swap">
@@ -273,9 +327,11 @@ function render_layout(array $head, string $content, ?int $status = null): void
 
 /* ---------- Layout building blocks (SiteLayout.tsx) ---------- */
 
-function page_header(string $eyebrow, string $title, string $intro): string
+function page_header(string $eyebrow, string $title, string $intro, ?string $crumb = null): string
 {
-    return '<section class="surface-steel"><div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20">'
+    $path = request_path();
+    $trail = $path !== '/' ? breadcrumb_nav([['Home', '/'], [$crumb ?? $eyebrow, null]]) : '';
+    return $trail . '<section class="surface-steel"><div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20">'
         . '<p class="text-xs font-semibold uppercase tracking-[0.22em] text-highlight">' . e($eyebrow) . '</p>'
         . '<h1 class="mt-4 max-w-3xl text-3xl leading-tight sm:text-4xl lg:text-5xl">' . e($title) . '</h1>'
         . '<p class="mt-5 max-w-2xl text-base text-steel-foreground/75 lg:text-lg">' . e($intro) . '</p></div></section>';

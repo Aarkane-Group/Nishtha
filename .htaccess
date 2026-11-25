@@ -1,8 +1,17 @@
 Options -Indexes
 RewriteEngine On
 
+# Live site: one canonical origin — force HTTPS and drop "www." (https://nishthaglobal.com).
+# Only applies on the live domain, so local XAMPP keeps working over http://localhost.
+RewriteCond %{HTTP_HOST} ^(www\.)?nishthaglobal\.com$ [NC]
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+RewriteRule ^ https://nishthaglobal.com%{REQUEST_URI} [L,R=301]
+RewriteCond %{HTTP_HOST} ^www\.nishthaglobal\.com$ [NC]
+RewriteRule ^ https://nishthaglobal.com%{REQUEST_URI} [L,R=301]
+
 # Never serve internals
-RewriteRule ^(app|storage|src|drizzle|supabase|nishthaglobal1|\.lovable|\.vscode)(/|$) - [F,L]
+RewriteRule ^(app|storage|database|src|drizzle|supabase|nishthaglobal1|\.lovable|\.vscode)(/|$) - [F,L]
 RewriteRule ^(config|AGENTS|roadmap|README)\.(md|php)$ - [F,L]
 
 # Real files (assets, images, favicon) are served directly; everything else goes to the front controller

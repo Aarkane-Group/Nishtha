@@ -1,7 +1,7 @@
 <?php
 /**
- * Admin authentication. Signs in with the same Supabase accounts as the live site and calls
- * PostgREST with the user's own JWT, so the database's row-level security decides what they may do.
+ * Admin authentication against the local `admin_users` table (bcrypt hashes) with PHP sessions.
+ * Access level comes from `user_roles`: only `admin` may change content.
  */
 
 function admin_session(): void
@@ -13,36 +13,19 @@ function admin_session(): void
     }
 }
 
-function auth_request(string $grant, array $body): array
-{
-    $ch = curl_init(rtrim(cfg('supabase_url'), '/') . '/auth/v1/token?grant_type=' . $grant);
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode($body),
-        CURLOPT_HTTPHEADER => ['apikey: ' . cfg('supabase_key'), 'Content-Type: application/json'],
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 15,
-        CURLOPT_SSL_VERIFYPEER => !(PHP_OS_FAMILY === 'Windows' && !ini_get('curl.cainfo') && !ini_get('openssl.cafile')),
-    ]);
-    $raw = curl_exec($ch);
-    $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-    return [$status, json_decode((string) $raw, true) ?: []];
-}
-
 function admin_login(string $email, string $password): ?string
 {
     admin_session();
-    [$status, $res] = auth_request('password', ['email' => $email, 'password' => $password]);
-    if ($status !== 200 || empty($res['access_token'])) {
-        return $res['error_description'] ?? $res['msg'] ?? 'Invalid email or password.';
+    $st = db()->prepare('SELECT id, email, password_hash FROM admin_users WHERE email = ?');
+    $st->execute([strtolower(trim($email))]);
+    $u = $st->fetch();
+    // Always run a hash check so unknown emails take as long as wrong passwords.
+    $ok = password_verify($password, $u['password_hash'] ?? '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG');
+    if (!$u || !$ok) {
+        return 'Invalid email or password.';
     }
     session_regenerate_id(true);
-    $_SESSION['auth'] = [
-        'access' => $res['access_token'], 'refresh' => $res['refresh_token'] ?? '',
-        'expires' => time() + (int) ($res['expires_in'] ?? 3600) - 60,
-        'uid' => $res['user']['id'] ?? '', 'email' => $res['user']['email'] ?? $email,
-    ];
+    $_SESSION['auth'] = ['uid' => $u['id'], 'email' => $u['email'], 'expires' => time() + 8 * 3600];
     $_SESSION['csrf'] = bin2hex(random_bytes(16));
     return null;
 }
@@ -54,7 +37,7 @@ function admin_logout(): void
     session_destroy();
 }
 
-/** Current auth array (refreshing the token if needed), or null when signed out. */
+/** Current auth array, or null when signed out / expired. */
 function admin_auth(): ?array
 {
     admin_session();
@@ -63,16 +46,10 @@ function admin_auth(): ?array
         return null;
     }
     if ($a['expires'] <= time()) {
-        [$status, $res] = auth_request('refresh_token', ['refresh_token' => $a['refresh']]);
-        if ($status !== 200 || empty($res['access_token'])) {
-            admin_logout();
-            return null;
-        }
-        $a['access'] = $res['access_token'];
-        $a['refresh'] = $res['refresh_token'] ?? $a['refresh'];
-        $a['expires'] = time() + (int) ($res['expires_in'] ?? 3600) - 60;
-        $_SESSION['auth'] = $a;
+        admin_logout();
+        return null;
     }
+    $_SESSION['auth']['expires'] = time() + 8 * 3600;
     return $a;
 }
 
@@ -91,37 +68,31 @@ function csrf_check(): void
     }
 }
 
-/** Authenticated PostgREST call. Returns [status, decoded-json]. */
-function sbu(string $method, string $path, ?array $body = null, array $headers = []): array
+/**
+ * Signed-in database call. Reads are open to any signed-in account; writes need the admin role and
+ * otherwise return an empty result, which write_result() reports as "no permission".
+ * Returns [status, decoded-rows].
+ */
+function dbu(string $method, string $path, ?array $body = null, array $headers = []): array
 {
-    $a = admin_auth();
-    if (!$a) {
+    if (!admin_auth()) {
         return [401, ['message' => 'Signed out']];
     }
-    [$status, $raw] = sb_request($method, $path, $body, null, array_merge(['Authorization: Bearer ' . $a['access'], 'Prefer: return=representation'], $headers));
-    return [$status, json_decode($raw, true) ?? []];
+    if ($method !== 'GET' && !is_admin_user()) {
+        return [200, []];
+    }
+    return db_exec($method, $path, $body, $headers);
 }
 
-function sbu_get(string $query): array
+function dbu_get(string $query): array
 {
-    [$status, $data] = sbu('GET', $query);
+    [$status, $data] = dbu('GET', $query);
     return $status >= 200 && $status < 300 && is_array($data) ? $data : [];
 }
 
-function sbu_count(string $table, string $filter = ''): int
+function dbu_count(string $table, string $filter = ''): int
 {
-    $a = admin_auth();
-    [, $raw] = [0, ''];
-    $ch = curl_init(rtrim(cfg('supabase_url'), '/') . '/rest/v1/' . $table . '?select=id' . ($filter ? '&' . $filter : ''));
-    $hdr = [];
-    curl_setopt_array($ch, [
-        CURLOPT_NOBODY => true, CURLOPT_HEADER => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15,
-        CURLOPT_HTTPHEADER => ['apikey: ' . cfg('supabase_key'), 'Authorization: Bearer ' . $a['access'], 'Prefer: count=exact', 'Range-Unit: items', 'Range: 0-0'],
-        CURLOPT_SSL_VERIFYPEER => !(PHP_OS_FAMILY === 'Windows' && !ini_get('curl.cainfo') && !ini_get('openssl.cafile')),
-    ]);
-    $raw = (string) curl_exec($ch);
-    curl_close($ch);
-    return preg_match('#content-range:\s*[^/]*/(\d+)#i', $raw, $m) ? (int) $m[1] : 0;
+    return db_count($table, $filter);
 }
 
 function is_admin_user(): bool
@@ -134,18 +105,15 @@ function is_admin_user(): bool
     if (!$a) {
         return $r = false;
     }
-    [$status, $data] = sbu('POST', 'rpc/has_role', ['_user_id' => $a['uid'], '_role' => 'admin']);
-    return $r = ($status === 200 && $data === true);
+    $st = db()->prepare("SELECT 1 FROM user_roles WHERE user_id = ? AND role = 'admin'");
+    $st->execute([$a['uid']]);
+    return $r = (bool) $st->fetchColumn();
 }
 
-/** Clear the public site's data cache so edits show immediately. */
+/** Kept for compatibility with the editing screens: data is read live from MySQL, so nothing is cached. */
 function cache_clear(): void
 {
-    foreach (glob(dirname(__DIR__, 2) . '/storage/cache/*.json') ?: [] as $f) {
-        @unlink($f);
-    }
 }
-
 function flash(?string $msg = null, string $type = 'ok'): ?array
 {
     admin_session();

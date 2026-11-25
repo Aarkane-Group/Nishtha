@@ -19,21 +19,40 @@ return [
         'email'        => 'ketan@nishthaglobal.com',
     ],
 
-    // Live data source (the Supabase project behind the live site). The publishable key is read-only public.
-    'supabase_url' => 'https://wsqvkvcownnfmcxxggax.supabase.co',
-    'supabase_key' => 'sb_publishable_wlJozViUvTihd57RgjS-Qg_ZlAr8Nsh',
+    // MySQL database (XAMPP defaults). Create it with: php database/install.php
+    'db' => [
+        'host' => '127.0.0.1',
+        'port' => 3306,
+        'name' => 'nishtha',
+        'user' => 'root',
+        'pass' => '',
+    ],
 
-    // Seconds to cache live data on disk. Set 0 to always hit the live database.
-    'cache_ttl' => 60,
+    // Live site used only by database/install.php to import the original content once,
+    // and as a fallback for old /api/public/media/{id} URLs whose file was not imported.
+    'import_source' => 'https://wsqvkvcownnfmcxxggax.supabase.co',
+    'import_key'    => 'sb_publishable_wlJozViUvTihd57RgjS-Qg_ZlAr8Nsh',
+    'legacy_media_base' => 'https://nishthaglobal1.lovable.app',
 
-    // Public site URL used for canonical links / sitemap. Empty = detect from the request.
-    'site_url' => '',
+    // Public site URL used for canonical links, Open Graph URLs, structured data and the sitemap.
+    // Empty = detect from the request.
+    'site_url' => 'https://nishthaglobal.com',
 
-    // Enquiries are always saved to storage/leads.sqlite. Set a recipient to also email each one
+    // SEO extras
+    'seo' => [
+        // Sharing image used when a page has no image of its own (path or absolute URL).
+        'default_og_image' => '/images/12.jpg',
+        'default_og_image_alt' => 'Industrial valves and flow-control equipment supplied by Nishtha Engineering Services',
+        'street_address'   => '307, Cascade Complex, Nizampura Rd, Near Chhani Jakat Naka Circle, Nizampura',
+        'postal_code'      => '390024',
+        // Optional: fill these in to strengthen local SEO (LocalBusiness structured data).
+        'geo'              => null,   // e.g. ['lat' => 22.3352, 'lng' => 73.1717]
+        'opening_hours'    => [],     // e.g. ['Mo-Fr 09:30-18:30', 'Sa 09:30-14:00']
+        'same_as'          => [],     // social / directory profile URLs, e.g. LinkedIn, IndiaMART, Google Business Profile
+        'area_served'      => 'India',
+    ],
+
+    // Enquiries are saved in the `leads` table. Set a recipient to also email each one
     // (needs a working mail()/SMTP setup in php.ini).
     'enquiry_email' => '',
-
-    // Optional: Supabase *service role* key. If set, enquiries are also inserted into the live
-    // `leads` table (anonymous inserts are disabled there). Never commit a real key.
-    'supabase_service_key' => '',
 ];

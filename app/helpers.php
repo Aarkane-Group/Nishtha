@@ -70,6 +70,96 @@ function site(): array
     return $s;
 }
 
+/** Absolute URL on the public site for a root-relative path ("/images/x.jpg" → "https://site/images/x.jpg"). */
+function abs_url(?string $path): ?string
+{
+    if ($path === null || $path === '') {
+        return null;
+    }
+    if (preg_match('#^https?://#i', $path)) {
+        return $path;
+    }
+    return $path[0] === '/' ? site()['url'] . $path : null;
+}
+
+/** width/height attributes for a local image (prevents layout shift); empty when unknown. */
+function img_size_attrs(?string $src): string
+{
+    static $cache = [];
+    if (!$src || $src[0] !== '/' || str_starts_with($src, '//')) {
+        return '';
+    }
+    if (!array_key_exists($src, $cache)) {
+        $cache[$src] = '';
+        $file = dirname(__DIR__) . parse_url($src, PHP_URL_PATH);
+        if (!is_file($file) && preg_match('#^/api/public/media/([0-9a-f-]{36})#i', $src, $m)) {
+            $row = db_get('media_library?select=storage_path&id=eq.' . $m[1] . '&limit=1')[0] ?? null;
+            $file = $row && !str_contains($row['storage_path'], '..') ? dirname(__DIR__) . '/uploads/' . ltrim($row['storage_path'], '/') : '';
+        }
+        if ($file && is_file($file) && ($size = @getimagesize($file))) {
+            $cache[$src] = ' width="' . (int) $size[0] . '" height="' . (int) $size[1] . '"';
+        }
+    }
+    return $cache[$src];
+}
+
+/** Alt text for an image: the media library's alt text when set, otherwise the given fallback. */
+function img_alt(?string $src, string $fallback): string
+{
+    static $map;
+    if ($map === null) {
+        $map = [];
+        foreach (db_get('media_library?select=public_url,alt_text&limit=5000') as $r) {
+            if (!empty($r['alt_text'])) {
+                $map[$r['public_url']] = $r['alt_text'];
+            }
+        }
+    }
+    return ($src !== null ? ($map[$src] ?? null) : null) ?: $fallback;
+}
+
+/** <img> tag with alt text, intrinsic size and lazy loading. */
+function img_tag(?string $src, string $alt, string $class = '', bool $lazy = true, string $extra = ''): string
+{
+    if (!$src) {
+        return '';
+    }
+    return '<img src="' . e(url($src)) . '" alt="' . e(img_alt($src, $alt)) . '"' . img_size_attrs($src)
+        . ($class !== '' ? ' class="' . e($class) . '"' : '') . ($lazy ? ' loading="lazy" decoding="async"' : '') . $extra . '>';
+}
+
+/** First candidate that fits within $max characters (search result title/description limits), else the last one. */
+function seo_fit(array $candidates, int $max): string
+{
+    foreach ($candidates as $c) {
+        if (mb_strlen($c) <= $max) {
+            return $c;
+        }
+    }
+    return end($candidates);
+}
+
+/** BreadcrumbList JSON-LD from [[name, path-or-url], ...]. */
+function breadcrumb_schema(array $crumbs): array
+{
+    return [
+        '@context' => 'https://schema.org', '@type' => 'BreadcrumbList',
+        'itemListElement' => array_map(fn($c, $i) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $c[0], 'item' => abs_url($c[1]) ?? $c[1]], $crumbs, array_keys($crumbs)),
+    ];
+}
+
+/** Visible breadcrumb trail from [[name, path|null], ...]; the last item is the current page. */
+function breadcrumb_nav(array $crumbs, string $wrapClass = 'border-b border-border bg-muted/50'): string
+{
+    $parts = [];
+    $last = count($crumbs) - 1;
+    foreach ($crumbs as $i => [$name, $path]) {
+        $parts[] = $i === $last || !$path ? '<span' . ($i === $last ? ' aria-current="page"' : '') . '>' . e($name) . '</span>' : '<a href="' . e(url($path)) . '" class="hover:text-primary">' . e($name) . '</a>';
+    }
+    return '<div class="' . $wrapClass . '"><nav aria-label="Breadcrumb" class="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 py-4 text-xs text-muted-foreground sm:px-6">'
+        . implode(breadcrumb_chevron(), $parts) . '</nav></div>';
+}
+
 function safe_href(string $href): string
 {
     return preg_match('#^(https?://|mailto:|tel:|/(?!/)|\#)#i', $href) ? $href : '#';
@@ -194,9 +284,9 @@ function apply_seo(array $head, ?array $seo): array
     if (!empty($seo['keywords'])) {
         $head['keywords'] = $seo['keywords'];
     }
-    if (!empty($seo['og_image']) && str_starts_with($seo['og_image'], 'https://')) {
-        $head['og']['og:image'] = $seo['og_image'];
-        $head['og']['twitter:image'] = $seo['og_image'];
+    if (!empty($seo['og_image']) && ($img = abs_url($seo['og_image']))) {
+        $head['og']['og:image'] = $img;
+        $head['og']['twitter:image'] = $img;
     }
     if (!empty($seo['noindex'])) {
         $head['robots'] = 'noindex, ' . (($seo['robots_follow'] ?? true) ? 'follow' : 'nofollow');
@@ -209,21 +299,38 @@ function apply_seo(array $head, ?array $seo): array
     return $head;
 }
 
-/** Standard head for a public static page. */
-function page_head(string $title, string $description, string $path): array
+/**
+ * Standard head for a public static page. $crumb is the page's breadcrumb label;
+ * every page except the home page gets BreadcrumbList structured data.
+ */
+function page_head(string $title, string $description, string $path, ?string $crumb = null, ?string $image = null): array
 {
-    $canonical = site()['url'] . ($path === '/' ? '' : $path);
+    $canonical = site()['url'] . $path;
+    $og = [
+        'og:title' => $title,
+        'og:description' => $description,
+        'og:type' => 'website',
+        'og:url' => $canonical,
+        'twitter:card' => 'summary_large_image',
+    ];
+    if ($image && ($abs = abs_url($image))) {
+        $og['og:image'] = $abs;
+        $og['twitter:image'] = $abs;
+    }
+    $page = ['@context' => 'https://schema.org', '@type' => 'WebPage', '@id' => $canonical . '#webpage', 'url' => $canonical, 'name' => $title,
+        'description' => $description, 'isPartOf' => ['@id' => site()['url'] . '/#website'], 'inLanguage' => 'en-IN'];
+    if ($image && ($abs = abs_url($image))) {
+        $page['primaryImageOfPage'] = ['@type' => 'ImageObject', 'url' => $abs];
+    }
+    $jsonld = [$page];
+    if ($path !== '/') {
+        $jsonld[] = breadcrumb_schema([['Home', '/'], [$crumb ?? ucwords(str_replace('-', ' ', trim($path, '/'))), $path]]);
+    }
     return [
         'title' => $title,
         'description' => $description,
         'canonical' => $canonical,
-        'og' => [
-            'og:title' => $title,
-            'og:description' => $description,
-            'og:type' => 'website',
-            'og:url' => $canonical,
-            'twitter:card' => 'summary_large_image',
-        ],
-        'jsonld' => [],
+        'og' => $og,
+        'jsonld' => $jsonld,
     ];
 }

@@ -1,28 +1,37 @@
-# Nishtha Global — plain PHP version
+# Nishtha Global — plain PHP + MySQL
 
-No framework, no Node at runtime. Requires PHP 8.1+ with `curl`, `pdo_sqlite`, `dom`, `mbstring`.
+No framework, no Node at runtime. Requires PHP 8.1+ with `pdo_mysql`, `curl`, `dom`, `mbstring`, Apache `mod_rewrite`
+and MySQL/MariaDB (XAMPP works as is).
 
-- `index.php` — front controller/router; `.htaccess` sends non-file requests to it (Apache `mod_rewrite`).
-- `app/` — config, Supabase REST reader (60 s disk cache in `storage/cache`), helpers, layout, pages.
-- `assets/css/app.css` — compiled Tailwind CSS (identical design tokens to `src/styles.css`); `assets/js/app.js` — vanilla JS.
-- `images/` — copied from `public/images` (+ the three `src/assets` photos).
+## Setup
 
-**Live data:** products, menu, FAQs, blog posts, SEO overrides, redirects, homepage copy and company details are read
-from the same Supabase project the live site uses, so edits made in the live admin appear here within a minute.
+1. Start Apache and MySQL in XAMPP.
+2. `php database/install.php` — creates the **`nishtha`** database and all tables (`database/schema.sql`), copies the
+   existing website content from the old live site once, and creates the first admin account (the password is printed).
+   - Use `--admin-email=you@example.com --admin-password=secret` to choose your own login.
+   - `--reimport` replaces the content tables with a fresh copy from the live site.
+   - Alternatively import `database/schema.sql` then `database/content.sql` in phpMyAdmin (content snapshot, no accounts).
+3. Database connection settings are in `app/config.php` (`db`: host, name, user, pass).
+4. Open the site; sign in at `/auth`, dashboard at `/admin`.
 
-**Enquiries** are saved to `storage/leads.sqlite` (anonymous inserts to the live `leads` table are disabled by design).
-Set `enquiry_email` / `supabase_service_key` in `app/config.php` to also email or mirror them.
+## Layout
 
-**Rebuilding CSS** after adding new Tailwind classes to PHP/JS: `npx @tailwindcss/cli -i build/tailwind.css -o assets/css/app.css --minify`
+- `index.php` — front controller/router; `.htaccess` sends non-file requests to it.
+- `app/db.php` — MySQL layer (PDO, prepared statements). `app/data.php` — catalogue/blog/SEO queries.
+- `app/` — helpers, layout, pages; `app/admin/` — admin panel.
+- `assets/` — compiled Tailwind CSS + vanilla JS (AJAX page navigation); `images/` — static photos; `uploads/` — media library files.
+- `database/` — schema, content snapshot, installer.
 
-The admin panel is not ported — keep using `/admin` on the live site; it writes to the database this site reads.
+## Data
+
+Tables: `site_settings`, `product_categories`, `product_types`, `product_variants`, `content_faqs`, `blog_posts`,
+`page_seo`, `slug_redirects`, `media_library`, `leads` (website enquiries), `tracked_events`, `admin_users`, `user_roles`, …
+Enquiries from `/enquiry` go to `leads`; set `enquiry_email` in the config to also email them.
 
 ## Admin panel
 
-`/auth` signs in with the same Supabase accounts as the live site; `/admin` is the team dashboard.
-It talks to the live database with the signed-in user's own token, so Supabase row-level security
-decides what each account may change (only the `admin` role can save). Screens: dashboard, enquiries,
-products & categories, mega menu, blog, SEO overrides + redirects, analytics integrations, homepage /
-company settings, media library (upload + remove) and user roles. Saving clears the site's data cache.
-Not ported: the visual section builder (page sections are edited as JSON), draft/publish for catalogue
-edits, and listing other accounts' email addresses (needs the Supabase service-role key).
+Dashboard, enquiries, products & categories, mega menu, blog, SEO overrides + redirects, analytics integrations,
+homepage / company settings, media library (local uploads) and admin users (create accounts, roles, passwords).
+Only the `admin` role can save. Page sections are edited as JSON (no visual builder); no draft/publish step.
+
+**Rebuilding CSS** after adding new Tailwind classes to PHP/JS: `npx @tailwindcss/cli -i build/tailwind.css -o assets/css/app.css --minify`

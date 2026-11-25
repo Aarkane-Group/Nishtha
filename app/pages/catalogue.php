@@ -19,16 +19,21 @@ function catalogue_head(?array $d, string $path): array
         return ['title' => 'Product unavailable | Nishtha Global', 'robots' => 'noindex', 'og' => [], 'jsonld' => []];
     }
     $rec = $d['variant'] ?? $d['type'] ?? $d['category'];
-    $title = $rec['meta_title'] ?: "{$rec['name']} | Industrial Valve Solutions | {$s['name']}";
-    $desc = $rec['meta_description'] ?: ($rec['short_description'] ?: 'Explore ' . strtolower($rec['name']) . ' from Nishtha Engineering Services, Vadodara. Request product information, application guidance, availability and a quotation.');
+    $title = $rec['meta_title'] ?: seo_fit(["{$rec['name']} Supplier in India | {$s['name']}", "{$rec['name']} | {$s['name']}", $rec['name']], 60);
+    $desc = $rec['meta_description'] ?: ($rec['short_description']
+        ? seo_fit([$rec['short_description'] . ' Supplied by Nishtha Engineering Services, Vadodara. Request a quote.', $rec['short_description'] . ' Request a quote from Nishtha Global, Vadodara.', $rec['short_description']], 160)
+        : 'Explore ' . strtolower($rec['name']) . ' from Nishtha Engineering Services, Vadodara. Request product information, availability and a quotation.');
     $canonical = $rec['canonical_url'] ?: $s['url'] . $path;
     $og = [
         'og:title' => $rec['og_title'] ?: $title, 'og:description' => $rec['og_description'] ?: $desc, 'og:type' => 'website',
         'og:url' => $canonical, 'twitter:card' => 'summary_large_image',
     ];
-    if (str_starts_with((string) ($rec['og_image'] ?? ''), 'https://')) {
-        $og['og:image'] = $rec['og_image'];
-        $og['twitter:image'] = $rec['og_image'];
+    $image = catalogue_image($d);
+    $ogImage = abs_url($rec['og_image'] ?? null) ?? abs_url($image);
+    if ($ogImage) {
+        $og['og:image'] = $ogImage;
+        $og['og:image:alt'] = img_alt($rec['og_image'] ?? $image, $rec['name']);
+        $og['twitter:image'] = $ogImage;
     }
     $crumbs = [['Home', $s['url']], ['Products', $s['url'] . '/products'], [$d['category']['name'], $s['url'] . '/products/' . $d['category']['slug']]];
     if ($d['type']) {
@@ -37,10 +42,29 @@ function catalogue_head(?array $d, string $path): array
     if ($d['variant']) {
         $crumbs[] = [$d['variant']['name'], $s['url'] . $path];
     }
-    $schemas = [
-        ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => array_map(fn($c, $i) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $c[0], 'item' => $c[1]], $crumbs, array_keys($crumbs))],
-        ['@context' => 'https://schema.org', '@type' => $rec['schema_type'] ?: ($d['type'] ? 'Product' : 'CollectionPage'), 'name' => $rec['name'], 'description' => $desc, 'url' => $canonical],
-    ];
+    $type = $rec['schema_type'] ?: ($d['type'] ? 'Product' : 'CollectionPage');
+    $main = ['@context' => 'https://schema.org', '@type' => $type, 'name' => $rec['name'], 'description' => $desc, 'url' => $canonical];
+    $absImage = abs_url($image);
+    if ($type === 'Product') {
+        $images = array_values(array_unique(array_filter(array_map('abs_url', array_merge([$image], string_list($rec['gallery'] ?? []))))));
+        $main += array_filter([
+            '@id' => $canonical . '#product',
+            'image' => $images ?: null,
+            'sku' => $rec['slug'],
+            'category' => $d['variant'] ? $d['type']['name'] : $d['category']['name'],
+            'seller' => ['@id' => $s['url'] . '/#organization'],
+        ]);
+    } else {
+        $main += ['@id' => $canonical . '#webpage', 'isPartOf' => ['@id' => $s['url'] . '/#website'], 'inLanguage' => 'en-IN', 'about' => ['@id' => $s['url'] . '/#organization']];
+        if ($absImage) {
+            $main['primaryImageOfPage'] = ['@type' => 'ImageObject', 'url' => $absImage];
+        }
+        $children = catalogue_children($d);
+        if ($children) {
+            $main['mainEntity'] = ['@type' => 'ItemList', 'numberOfItems' => count($children), 'itemListElement' => array_map(fn($ch, $i) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $ch[0]['name'], 'url' => abs_url($ch[1])], $children, array_keys($children))];
+        }
+    }
+    $schemas = [breadcrumb_schema($crumbs), $main];
     if ($d['faqs']) {
         $schemas[] = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f['question'], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f['answer']]], $d['faqs'])];
     }
@@ -49,6 +73,70 @@ function catalogue_head(?array $d, string $path): array
         'robots' => ($rec['robots_index'] ? 'index' : 'noindex') . ', ' . ($rec['robots_follow'] ? 'follow' : 'nofollow'),
         'jsonld' => ($rec['schema_type'] ?? '') === 'None' ? [] : $schemas,
     ];
+}
+
+/** Main image of a category / type / variant page. */
+function catalogue_image(array $d): ?string
+{
+    $rec = $d['variant'] ?? $d['type'] ?? $d['category'];
+    return ($rec['main_image_url'] ?? null) ?: (($rec['image_url'] ?? null) ?: (string_list($rec['gallery'] ?? [])[0] ?? null));
+}
+
+/** Child items listed on a page as [record, path]: types of a category, or variants of a type. */
+function catalogue_children(array $d): array
+{
+    if ($d['variant']) {
+        return [];
+    }
+    $c = $d['category'];
+    $t = $d['type'];
+    $out = [];
+    if ($t) {
+        foreach ($d['catalogue']['variants'] as $v) {
+            if ($v['product_type_id'] === $t['id']) {
+                $out[] = [$v, '/products/' . rawurlencode($c['slug']) . '/' . rawurlencode($t['slug']) . '/' . rawurlencode($v['slug'])];
+            }
+        }
+    } else {
+        foreach ($d['catalogue']['types'] as $x) {
+            if ($x['category_id'] === $c['id']) {
+                $out[] = [$x, '/products/' . rawurlencode($c['slug']) . '/' . rawurlencode($x['slug'])];
+            }
+        }
+    }
+    return $out;
+}
+
+/** "Related products" internal links: other variants of the same type, then other types in the same category. */
+function related_products_section(array $d): string
+{
+    $c = $d['category'];
+    $t = $d['type'];
+    if (!$t) {
+        return '';
+    }
+    $cards = '';
+    $n = 0;
+    if ($d['variant']) {
+        foreach ($d['catalogue']['variants'] as $v) {
+            if ($n < 6 && $v['product_type_id'] === $t['id'] && $v['id'] !== $d['variant']['id']) {
+                $n++;
+                $cards .= product_card($v, url('/products/' . rawurlencode($c['slug']) . '/' . rawurlencode($t['slug']) . '/' . rawurlencode($v['slug'])), 'View design', $v['main_image_url'] ?? null);
+            }
+        }
+    }
+    foreach ($d['catalogue']['types'] as $x) {
+        if ($n < 6 && $x['category_id'] === $c['id'] && $x['id'] !== $t['id']) {
+            $n++;
+            $cards .= product_card($x, url('/products/' . rawurlencode($c['slug']) . '/' . rawurlencode($x['slug'])), 'Explore type', $x['image_url'] ?? null);
+        }
+    }
+    if ($cards === '') {
+        return '';
+    }
+    return section('<div class="flex flex-wrap items-end justify-between gap-4"><div><p class="text-xs font-semibold uppercase text-primary">Related products</p><h2 class="mt-3 text-3xl">More ' . e(strtolower($c['name'])) . '</h2></div>'
+        . '<a href="' . url('/products/' . rawurlencode($c['slug'])) . '" class="text-sm font-semibold text-primary">View all ' . e($c['name']) . ' &rarr;</a></div>'
+        . '<div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">' . $cards . '</div>');
 }
 
 function breadcrumb(array $d, bool $withPadding): string
@@ -72,7 +160,7 @@ function breadcrumb(array $d, bool $withPadding): string
 function product_card(array $child, string $href, string $cta, ?string $image): string
 {
     return '<article class="group border border-border bg-card p-6 transition-shadow hover:shadow-lift">'
-        . ($image ? '<div class="aspect-[4/3] w-full"><img src="' . e(url($image)) . '" alt="' . e($child['name']) . '" class="h-full w-full object-contain p-3" loading="lazy"></div>' : '')
+        . ($image ? '<div class="aspect-[4/3] w-full">' . img_tag($image, $child['name'], 'h-full w-full object-contain p-3') . '</div>' : '')
         . '<h3 class="mt-6 text-xl">' . e($child['name']) . '</h3>'
         . (!empty($child['short_description']) ? '<p class="mt-3 text-sm text-muted-foreground">' . e($child['short_description']) . '</p>' : '')
         . '<a href="' . e($href) . '" class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary">' . e($cta) . ' ' . icon('arrow-right') . '</a></article>';
@@ -81,11 +169,11 @@ function product_card(array $child, string $href, string $cta, ?string $image): 
 function image_panel(array $images, string $alt, ?string $main = null): string
 {
     $main ??= $images[0];
-    $html = '<div data-gallery><div class="flex aspect-[4/3] items-center justify-center bg-card p-8"><img data-gallery-main src="' . e(url($main)) . '" alt="' . e($alt) . '" class="h-full w-full object-contain"></div>';
+    $html = '<div data-gallery><div class="flex aspect-[4/3] items-center justify-center bg-card p-8">' . img_tag($main, $alt, 'h-full w-full object-contain', false, ' data-gallery-main fetchpriority="high"') . '</div>';
     if (count($images) > 1) {
         $html .= '<div class="mt-3 flex flex-wrap gap-3">';
         foreach ($images as $i => $src) {
-            $html .= '<button type="button" data-gallery-thumb="' . e(url($src)) . '" aria-label="Show ' . e($alt) . ' image" class="size-20 border bg-card p-1 ' . ($src === $main ? 'border-primary' : 'border-border') . '"><img src="' . e(url($src)) . '" alt="" class="h-full w-full object-contain"></button>';
+            $html .= '<button type="button" data-gallery-thumb="' . e(url($src)) . '" aria-label="Show ' . e($alt) . ' image" class="size-20 border bg-card p-1 ' . ($src === $main ? 'border-primary' : 'border-border') . '">' . img_tag($src, $alt . ' - view ' . ($i + 1), 'h-full w-full object-contain') . '</button>';
         }
         $html .= '</div>';
     }
@@ -164,7 +252,7 @@ function product_sections(array $sections, array $d): string
                 $c .= accordion(array_map(fn($r) => [$r['label'] ?? '', $r['value'] ?? ''], $s['rows']));
                 break;
             case 'gallery':
-                $c .= '<div class="mt-6 grid gap-4 sm:grid-cols-3">' . implode('', array_map(fn($src, $i) => '<img src="' . e(url($src)) . '" alt="' . e($rec['name'] . ' ' . ($i + 1)) . '" class="aspect-[4/3] w-full object-contain">', string_list($s['images'] ?? []), array_keys(string_list($s['images'] ?? [])))) . '</div>';
+                $c .= '<div class="mt-6 grid gap-4 sm:grid-cols-3">' . implode('', array_map(fn($src, $i) => img_tag($src, $rec['name'] . ' - image ' . ($i + 1), 'aspect-[4/3] w-full object-contain'), string_list($s['images'] ?? []), array_keys(string_list($s['images'] ?? [])))) . '</div>';
                 break;
             case 'documents':
             case 'related':
@@ -198,7 +286,7 @@ function render_catalogue(?array $d, string $path): void
     $sections = is_array(($type ?? $cat)['sections'] ?? null) ? ($type ?? $cat)['sections'] : [];
 
     if (!$variant && $sections) {
-        render_layout($head, breadcrumb($d, false) . product_sections($sections, $d));
+        render_layout($head, breadcrumb($d, false) . product_sections($sections, $d) . related_products_section($d));
         return;
     }
 
@@ -247,6 +335,7 @@ function render_catalogue(?array $d, string $path): void
     if ($d['faqs']) {
         echo section('<h2 class="text-2xl">Frequently asked questions</h2>' . accordion(array_map(fn($f) => [$f['question'], $f['answer']], $d['faqs'])));
     }
+    echo related_products_section($d);
     echo '<section id="quotation" class="scroll-mt-24 border-t border-border bg-muted/50">' . section('<div class="grid gap-12 lg:grid-cols-2"><div><p class="text-xs font-semibold uppercase text-primary">Application engineering</p><h2 class="mt-4 text-3xl">Specify your requirement.</h2><p class="mt-5 max-w-lg text-muted-foreground">Share your process conditions, required configuration and quantity. Our team will confirm suitable options and available documentation.</p></div>'
         . lead_form('products/' . $cat['slug'] . '/' . ($type['slug'] ?? '') . '/' . ($variant['slug'] ?? ''), $rec['name']) . '</div>') . '</section>';
     render_layout($head, ob_get_clean());

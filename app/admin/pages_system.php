@@ -3,7 +3,7 @@
 
 function admin_page_website(string $mode): void
 {
-    $row = sbu_get('site_settings?select=website_content,admin_preferences&id=eq.1')[0] ?? [];
+    $row = dbu_get('site_settings?select=website_content,admin_preferences&id=eq.1')[0] ?? [];
     $wc = is_array($row['website_content'] ?? null) ? $row['website_content'] : [];
     $prefs = is_array($row['admin_preferences'] ?? null) ? $row['admin_preferences'] : [];
 
@@ -33,7 +33,7 @@ function admin_page_website(string $mode): void
             $prefs['landing'] = in_array($landing, ['/admin/products', '/admin/blog', '/admin/enquiries'], true) ? $landing : '/admin';
             $patch = ['admin_preferences' => $prefs];
         }
-        [$st, $d] = sbu('PATCH', 'site_settings?id=eq.1', $patch);
+        [$st, $d] = dbu('PATCH', 'site_settings?id=eq.1', $patch);
         write_result($st, $d, 'Saved. The website shows the change on the next page load.');
         redirect(request_path(), 303);
     }
@@ -65,27 +65,24 @@ function admin_page_website(string $mode): void
     admin_render($title, '<form method="post">' . f_csrf() . a_title($title, '', $save) . $cards . '</form>');
 }
 
-function storage_upload(string $path, string $mime, string $file): int
+/** Save an uploaded file under /uploads and return true on success. */
+function storage_upload(string $path, string $mime, string $file): bool
 {
-    $a = admin_auth();
-    $ch = curl_init(rtrim(cfg('supabase_url'), '/') . '/storage/v1/object/website-media/' . $path);
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true, CURLOPT_POSTFIELDS => file_get_contents($file), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60,
-        CURLOPT_HTTPHEADER => ['apikey: ' . cfg('supabase_key'), 'Authorization: Bearer ' . $a['access'], 'Content-Type: ' . $mime, 'x-upsert: false'],
-        CURLOPT_SSL_VERIFYPEER => !(PHP_OS_FAMILY === 'Windows' && !ini_get('curl.cainfo') && !ini_get('openssl.cafile')),
-    ]);
-    curl_exec($ch);
-    $st = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-    return $st;
+    $dest = dirname(__DIR__, 2) . '/uploads/' . $path;
+    if (!is_dir(dirname($dest))) {
+        @mkdir(dirname($dest), 0775, true);
+    }
+    return move_uploaded_file($file, $dest);
 }
-
 function admin_page_media(): void
 {
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         csrf_check();
         if (post('action') === 'delete' && preg_match('/^[0-9a-f-]{36}$/', post('id'))) {
-            [$st, $d] = sbu('DELETE', 'media_library?id=eq.' . post('id'));
+            [$st, $d] = dbu('DELETE', 'media_library?id=eq.' . post('id'));
+            foreach ($d as $gone) {
+                @unlink(dirname(__DIR__, 2) . '/uploads/' . $gone['storage_path']);
+            }
             write_result($st, $d === [] ? [['ok' => 1]] : $d, 'Removed from the library.');
         } elseif (!empty($_FILES['file']['tmp_name']) && is_uploaded_file($_FILES['file']['tmp_name'])) {
             $f = $_FILES['file'];
@@ -98,10 +95,12 @@ function admin_page_media(): void
             } else {
                 $id = sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x', random_int(0, 0xffff), random_int(0, 0xffff), random_int(0, 0xffff), random_int(0, 0x0fff) | 0x4000, random_int(0, 0x3fff) | 0x8000, random_int(0, 0xffff), random_int(0, 0xffff), random_int(0, 0xffff));
                 $path = "website/$id.$ext";
-                if (storage_upload($path, $mime, $f['tmp_name']) >= 300) {
-                    flash('Upload failed — your account may not have admin permission.', 'err');
+                if (!is_admin_user()) {
+                    flash('Upload failed — your account does not have admin permission.', 'err');
+                } elseif (!storage_upload($path, $mime, $f['tmp_name'])) {
+                    flash('Upload failed — could not write to the uploads folder.', 'err');
                 } else {
-                    [$st, $d] = sbu('POST', 'media_library', ['id' => $id, 'storage_path' => $path, 'public_url' => '/api/public/media/' . $id, 'file_name' => basename($f['name']), 'mime_type' => $mime, 'file_size' => (int) $f['size'], 'alt_text' => post('alt_text')]);
+                    [$st, $d] = dbu('POST', 'media_library', ['id' => $id, 'storage_path' => $path, 'public_url' => '/api/public/media/' . $id, 'file_name' => basename($f['name']), 'mime_type' => $mime, 'file_size' => (int) $f['size'], 'alt_text' => post('alt_text')]);
                     write_result($st, $d, 'Uploaded.');
                 }
             }
@@ -110,7 +109,7 @@ function admin_page_media(): void
     }
     $q = strtolower(trim((string) ($_GET['q'] ?? '')));
     $items = '';
-    foreach (sbu_get('media_library?select=*&order=created_at.desc') as $m) {
+    foreach (dbu_get('media_library?select=*&order=created_at.desc') as $m) {
         if ($q !== '' && !str_contains(strtolower($m['file_name'] . ' ' . $m['alt_text']), $q)) {
             continue;
         }
@@ -130,36 +129,74 @@ function admin_page_media(): void
 function admin_page_users(): void
 {
     $roles = ['pending', 'member', 'admin'];
+    $me = admin_auth();
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         csrf_check();
-        $uid = post('user_id');
-        $role = post('role');
-        $a = admin_auth();
-        if (preg_match('/^[0-9a-f-]{36}$/', $uid) && in_array($role, $roles, true) && $uid !== $a['uid']) {
-            [$st, $d] = sbu('DELETE', 'user_roles?user_id=eq.' . $uid);
-            $ok = $st < 300;
-            if ($ok && $role !== 'pending') {
-                [$st, $d] = sbu('POST', 'user_roles', ['user_id' => $uid, 'role' => $role]);
-                $ok = $st < 300;
+        $action = post('action');
+        if (!is_admin_user()) {
+            flash('Only admins can manage accounts.', 'err');
+        } elseif ($action === 'create') {
+            $email = strtolower(post('email'));
+            $pw = (string) ($_POST['password'] ?? '');
+            $role = in_array(post('role'), $roles, true) ? post('role') : 'member';
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($pw) < 8) {
+                flash('Enter a valid email and a password of at least 8 characters.', 'err');
+            } else {
+                $id = db_uuid();
+                try {
+                    db()->prepare('INSERT INTO admin_users (id, email, password_hash) VALUES (?,?,?)')->execute([$id, $email, password_hash($pw, PASSWORD_DEFAULT)]);
+                    if ($role !== 'pending') {
+                        db_exec('POST', 'user_roles', ['user_id' => $id, 'role' => $role]);
+                    }
+                    flash('Account created.');
+                } catch (PDOException $e) {
+                    flash('That email already has an account.', 'err');
+                }
             }
-            $ok ? (flash('Access updated.') ?? null) : flash('Could not change access — admin permission is required.', 'err');
+        } elseif ($action === 'password') {
+            $uid = post('user_id');
+            $pw = (string) ($_POST['password'] ?? '');
+            if (strlen($pw) < 8) {
+                flash('Password must be at least 8 characters.', 'err');
+            } else {
+                db()->prepare('UPDATE admin_users SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $uid]);
+                flash('Password updated.');
+            }
+        } elseif ($action === 'delete' && post('user_id') !== $me['uid']) {
+            db()->prepare('DELETE FROM admin_users WHERE id = ?')->execute([post('user_id')]);
+            flash('Account removed.');
         } else {
-            flash('You cannot change your own access.', 'err');
+            $uid = post('user_id');
+            $role = post('role');
+            if (preg_match('/^[0-9a-f-]{36}$/', $uid) && in_array($role, $roles, true) && $uid !== $me['uid']) {
+                dbu('DELETE', 'user_roles?user_id=eq.' . $uid);
+                if ($role !== 'pending') {
+                    dbu('POST', 'user_roles', ['user_id' => $uid, 'role' => $role]);
+                }
+                flash('Access updated.');
+            } else {
+                flash('You cannot change your own access.', 'err');
+            }
         }
         redirect('/admin/s/users', 303);
     }
-    $a = admin_auth();
     $tr = '';
-    foreach (sbu_get('user_roles?select=user_id,role,created_at&order=created_at') as $r) {
-        $opts = implode('', array_map(fn($x) => '<option' . ($x === $r['role'] ? ' selected' : '') . '>' . $x . '</option>', $roles));
-        $me = $r['user_id'] === $a['uid'];
-        $tr .= '<tr class="border-t border-border"><td class="py-3 pr-3 font-mono text-xs">' . e($r['user_id']) . ($me ? ' <span class="rounded-full bg-primary/10 px-2 py-0.5 font-sans text-[11px] font-semibold text-primary">you (' . e($a['email']) . ')</span>' : '') . '</td><td class="pr-3 text-xs">' . e(fmt_dt($r['created_at'])) . '</td><td>'
-            . '<form method="post" data-confirm="Change access for this account?">' . f_csrf() . '<input type="hidden" name="user_id" value="' . e($r['user_id']) . '"><select name="role" onchange="this.form.requestSubmit()"' . ($me ? ' disabled' : '') . ' class="rounded border border-input bg-background px-2 py-1 text-sm">' . $opts . '</select></form></td></tr>';
+    $rows = db()->query('SELECT u.id, u.email, u.created_at, r.role FROM admin_users u LEFT JOIN user_roles r ON r.user_id = u.id ORDER BY u.created_at')->fetchAll();
+    foreach ($rows as $r) {
+        $role = $r['role'] ?: 'pending';
+        $opts = implode('', array_map(fn($x) => '<option' . ($x === $role ? ' selected' : '') . '>' . $x . '</option>', $roles));
+        $self = $r['id'] === $me['uid'];
+        $tr .= '<tr class="border-t border-border"><td class="py-3 pr-3">' . e($r['email']) . ($self ? ' <span class="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">you</span>' : '') . '</td><td class="pr-3 text-xs">' . e(fmt_dt($r['created_at'])) . '</td><td class="pr-3">'
+            . '<form method="post" data-confirm="Change access for this account?">' . f_csrf() . '<input type="hidden" name="user_id" value="' . e($r['id']) . '"><select name="role" onchange="this.form.requestSubmit()"' . ($self ? ' disabled' : '') . ' class="rounded border border-input bg-background px-2 py-1 text-sm">' . $opts . '</select></form></td>'
+            . '<td><form method="post" class="flex gap-1">' . f_csrf() . '<input type="hidden" name="action" value="password"><input type="hidden" name="user_id" value="' . e($r['id']) . '"><input name="password" type="password" minlength="8" placeholder="New password" class="w-36 rounded border border-input bg-background px-2 py-1 text-xs"><button class="' . A_BTN_OUT . '">Set</button></form>'
+            . ($self ? '' : '<form method="post" class="mt-1" data-confirm="Delete this account?">' . f_csrf() . '<input type="hidden" name="action" value="delete"><input type="hidden" name="user_id" value="' . e($r['id']) . '"><button class="' . A_BTN_DANGER . '">Delete</button></form>') . '</td></tr>';
     }
     $help = '<div class="mt-6 border-t border-border pt-4 text-sm"><p><strong>Admin:</strong> edit and publish content, integrations and team access.</p><p><strong>Member:</strong> read content and enquiries; cannot publish or manage access.</p><p><strong>Pending:</strong> no admin access.</p></div>';
-    admin_render('Admin Users', a_title('Admin Users & Roles', 'Everyone who has been granted access to the dashboard.')
-        . a_card('', '<div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="text-xs uppercase text-muted-foreground"><tr><th class="py-2">Account ID</th><th>Added</th><th>Access</th></tr></thead><tbody>' . ($tr ?: '<tr><td colspan="3" class="py-6 text-center text-muted-foreground">No roles visible to your account.</td></tr>') . '</tbody></table></div>'
-            . '<p class="mt-4 text-xs text-muted-foreground">Email addresses of other accounts are only visible to the live site\'s server. New people sign up on the live site\'s sign-in page, then appear here as soon as they are granted a role.</p>' . $help));
+    $new = '<form method="post" class="grid gap-3 sm:grid-cols-4 sm:items-end">' . f_csrf() . '<input type="hidden" name="action" value="create">' . f_input('email', 'Email', '') . '<label class="text-sm font-medium">Password<input name="password" type="password" minlength="8" required class="' . A_INPUT . '"></label>'
+        . f_select('role', 'Access', ['member' => 'Member', 'admin' => 'Admin', 'pending' => 'Pending'], 'member') . '<button class="' . A_BTN . '">Create account</button></form>';
+    admin_render('Admin Users', a_title('Admin Users & Roles', 'Everyone who can sign in to the dashboard.')
+        . a_card('Add a team member', $new) . '<div class="mt-5"></div>'
+        . a_card('', '<div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="text-xs uppercase text-muted-foreground"><tr><th class="py-2">Email</th><th>Added</th><th>Access</th><th>Account</th></tr></thead><tbody>' . $tr . '</tbody></table></div>' . $help));
 }
 
 /** Route /admin/* */

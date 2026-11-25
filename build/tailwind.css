@@ -1,7 +1,7 @@
 @import "tailwindcss" source(none);
-@source "C:/xampp/htdocs/nishtha/app";
-@source "C:/xampp/htdocs/nishtha/assets/js";
-@source "C:/xampp/htdocs/nishtha/index.php";
+@source "../app";
+@source "../assets/js";
+@source "../index.php";
 @custom-variant dark (&:is(.dark *));
 
 /*

@@ -21,7 +21,7 @@ function parse_specs(string $text): array
 function add_redirect(string $old, string $new): void
 {
     if ($old !== $new) {
-        sbu('POST', 'slug_redirects?on_conflict=old_path', ['old_path' => $old, 'new_path' => $new, 'active' => true, 'status_code' => 301], ['Prefer: resolution=merge-duplicates,return=minimal']);
+        dbu('POST', 'slug_redirects?on_conflict=old_path', ['old_path' => $old, 'new_path' => $new, 'active' => true, 'status_code' => 301], ['Prefer: resolution=merge-duplicates,return=minimal']);
     }
 }
 
@@ -29,7 +29,7 @@ function add_redirect(string $old, string $new): void
 
 function admin_page_products(): void
 {
-    $cats = sbu_get('product_categories?select=*&order=sort_order');
+    $cats = dbu_get('product_categories?select=*&order=sort_order');
     $catName = array_column($cats, 'name', 'id');
     $catSlug = array_column($cats, 'slug', 'id');
 
@@ -44,12 +44,12 @@ function admin_page_products(): void
             redirect($back, 303);
         }
         if ($action === 'delete' && $id) {
-            [$st, $d] = sbu('DELETE', $table . '?id=eq.' . $id);
+            [$st, $d] = dbu('DELETE', $table . '?id=eq.' . $id);
             write_result($st, $d === [] ? [['ok' => 1]] : $d, 'Deleted.');
             redirect($back, 303);
         }
         if ($action === 'toggle' && $id) {
-            [$st, $d] = sbu('PATCH', $table . '?id=eq.' . $id, ['published' => post_bool('published')]);
+            [$st, $d] = dbu('PATCH', $table . '?id=eq.' . $id, ['published' => post_bool('published')]);
             write_result($st, $d, 'Visibility updated.');
             redirect($back, 303);
         }
@@ -70,8 +70,8 @@ function admin_page_products(): void
             $row += ['category_id' => post('category_id'), 'menu_group' => post_null('menu_group'), 'specifications' => parse_specs(post('specifications')), 'gallery' => lines(post('gallery'))];
         }
         if ($id) {
-            $old = sbu_get($table . '?select=slug' . ($kind === 'type' ? ',category_id' : '') . '&id=eq.' . $id)[0] ?? null;
-            [$st, $d] = sbu('PATCH', $table . '?id=eq.' . $id, $row);
+            $old = dbu_get($table . '?select=slug' . ($kind === 'type' ? ',category_id' : '') . '&id=eq.' . $id)[0] ?? null;
+            [$st, $d] = dbu('PATCH', $table . '?id=eq.' . $id, $row);
             if (write_result($st, $d, 'Saved.') && $old && $old['slug'] !== $slug) {
                 $oldPath = $kind === 'type' ? '/products/' . ($catSlug[$old['category_id']] ?? '') . '/' . $old['slug'] : '/products/' . $old['slug'];
                 $newPath = $kind === 'type' ? '/products/' . ($catSlug[$row['category_id']] ?? '') . '/' . $slug : '/products/' . $slug;
@@ -79,7 +79,7 @@ function admin_page_products(): void
             }
             redirect($back . (str_contains($back, '?') ? '&' : '?') . 'edit=' . $kind . ':' . $id, 303);
         }
-        [$st, $d] = sbu('POST', $table, $row);
+        [$st, $d] = dbu('POST', $table, $row);
         write_result($st, $d, 'Created.');
         redirect($back, 303);
     }
@@ -90,12 +90,12 @@ function admin_page_products(): void
         [$kind, $id] = $edit !== '' ? array_pad(explode(':', $edit, 2), 2, '') : [$new, ''];
         $kind = $kind === 'category' ? 'category' : 'type';
         $table = $kind === 'category' ? 'product_categories' : 'product_types';
-        $r = $id && preg_match('/^[0-9a-f-]{36}$/', $id) ? (sbu_get($table . '?select=*&id=eq.' . $id)[0] ?? null) : null;
+        $r = $id && preg_match('/^[0-9a-f-]{36}$/', $id) ? (dbu_get($table . '?select=*&id=eq.' . $id)[0] ?? null) : null;
         if ($id && !$r) {
             flash('Record not found.', 'err');
             redirect('/admin/products', 303);
         }
-        $r ??= ['published' => true, 'menu_visible' => true, 'sort_order' => 0, 'robots_index' => true, 'robots_follow' => true, 'schema_type' => $kind === 'type' ? 'Product' : 'CollectionPage'];
+        $r ??= ['published' => true, 'menu_visible' => true, 'sort_order' => 0, 'robots_index' => true, 'robots_follow' => true, 'schema_type' => 'CollectionPage'];
         $j = fn($k) => implode("\n", string_list($r[$k] ?? []));
         $basics = '<div class="grid gap-4 sm:grid-cols-2">' . f_input('name', 'Name', $r['name'] ?? '', 'required') . f_input('slug', 'URL slug', $r['slug'] ?? '', 'placeholder="auto from name"')
             . ($kind === 'type' ? f_select('category_id', 'Category', $catName, $r['category_id'] ?? array_key_first($catName)) : '')
@@ -119,7 +119,7 @@ function admin_page_products(): void
     // List
     $view = ($_GET['view'] ?? '') === 'categories' ? 'categories' : 'types';
     $q = strtolower(trim((string) ($_GET['q'] ?? '')));
-    $rows = $view === 'categories' ? $cats : sbu_get('product_types?select=id,name,slug,category_id,published,sort_order,updated_at&order=sort_order');
+    $rows = $view === 'categories' ? $cats : dbu_get('product_types?select=id,name,slug,category_id,published,sort_order,updated_at&order=sort_order');
     $kind = $view === 'categories' ? 'category' : 'type';
     $tr = '';
     foreach ($rows as $r) {
@@ -141,8 +141,8 @@ function admin_page_products(): void
 
 function admin_page_menu(): void
 {
-    $cats = sbu_get('product_categories?select=id,name,menu_label,menu_href,menu_visible,sort_order&order=sort_order');
-    $types = sbu_get('product_types?select=id,name,category_id,menu_label,menu_group,menu_href,menu_visible,sort_order&order=sort_order');
+    $cats = dbu_get('product_categories?select=id,name,menu_label,menu_href,menu_visible,sort_order&order=sort_order');
+    $types = dbu_get('product_types?select=id,name,category_id,menu_label,menu_group,menu_href,menu_visible,sort_order&order=sort_order');
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         csrf_check();
         $changed = 0;
@@ -164,7 +164,7 @@ function admin_page_menu(): void
                     }
                 }
                 if ($diff) {
-                    [$st, $d] = sbu('PATCH', $table . '?id=eq.' . $i, $new);
+                    [$st, $d] = dbu('PATCH', $table . '?id=eq.' . $i, $new);
                     if ($st >= 300 || $d === []) {
                         $fail = true;
                     } else {
@@ -212,7 +212,7 @@ function admin_page_blog(): void
             redirect('/admin/blog', 303);
         }
         if (post('action') === 'delete' && $id) {
-            [$st, $d] = sbu('DELETE', 'blog_posts?id=eq.' . $id);
+            [$st, $d] = dbu('DELETE', 'blog_posts?id=eq.' . $id);
             write_result($st, $d === [] ? [['ok' => 1]] : $d, 'Post deleted.');
             redirect('/admin/blog', 303);
         }
@@ -230,21 +230,21 @@ function admin_page_blog(): void
             'tags' => array_values(array_filter(array_map('trim', explode(',', post('tags'))))), 'gallery' => lines(post('gallery')),
         ] + seo_payload();
         if ($id) {
-            $old = sbu_get('blog_posts?select=slug&id=eq.' . $id)[0] ?? null;
-            [$st, $d] = sbu('PATCH', 'blog_posts?id=eq.' . $id, $row);
+            $old = dbu_get('blog_posts?select=slug&id=eq.' . $id)[0] ?? null;
+            [$st, $d] = dbu('PATCH', 'blog_posts?id=eq.' . $id, $row);
             if (write_result($st, $d, 'Post saved.') && $old && $old['slug'] !== $slug) {
                 add_redirect('/blog/' . $old['slug'], '/blog/' . $slug);
             }
             redirect('/admin/blog?edit=' . $id, 303);
         }
-        [$st, $d] = sbu('POST', 'blog_posts', $row);
+        [$st, $d] = dbu('POST', 'blog_posts', $row);
         write_result($st, $d, 'Post created.');
         redirect(is_array($d) && isset($d[0]['id']) ? '/admin/blog?edit=' . $d[0]['id'] : '/admin/blog', 303);
     }
 
     $edit = (string) ($_GET['edit'] ?? '');
     if ($edit !== '' || isset($_GET['new'])) {
-        $r = preg_match('/^[0-9a-f-]{36}$/', $edit) ? (sbu_get('blog_posts?select=*&id=eq.' . $edit)[0] ?? null) : null;
+        $r = preg_match('/^[0-9a-f-]{36}$/', $edit) ? (dbu_get('blog_posts?select=*&id=eq.' . $edit)[0] ?? null) : null;
         if ($edit !== '' && !$r) {
             flash('Post not found.', 'err');
             redirect('/admin/blog', 303);
@@ -266,7 +266,7 @@ function admin_page_blog(): void
         admin_render('Blog post', $body);
     }
 
-    $posts = sbu_get('blog_posts?select=id,title,slug,published,published_at,updated_at&order=published_at.desc');
+    $posts = dbu_get('blog_posts?select=id,title,slug,published,published_at,updated_at&order=published_at.desc');
     $tr = '';
     foreach ($posts as $p) {
         $tr .= '<tr class="border-t border-border"><td class="py-2.5 pr-3 font-medium">' . e($p['title']) . '<p class="text-xs font-normal text-muted-foreground">/blog/' . e($p['slug']) . '</p></td><td class="pr-3"><span class="rounded-full px-2 py-0.5 text-[11px] font-semibold ' . ($p['published'] ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground') . '">' . ($p['published'] ? 'Published' : 'Draft') . '</span></td><td class="pr-3 text-xs">' . e(fmt_dt($p['published_at'])) . '</td><td class="text-right"><a class="' . A_BTN_OUT . ' !py-1 text-xs" href="' . url('/admin/blog?edit=' . $p['id']) . '">Edit</a></td></tr>';
@@ -287,10 +287,10 @@ function admin_page_seo(bool $withIntro = true): void
             $row = ['path' => $path, 'meta_title' => post_null('meta_title'), 'meta_description' => post_null('meta_description'), 'keywords' => post_null('keywords'), 'og_image' => post_null('og_image'),
                 'canonical_url' => post_null('canonical_url'), 'noindex' => post_bool('noindex'), 'og_title' => post_null('og_title'), 'og_description' => post_null('og_description'),
                 'robots_follow' => post_bool('robots_follow'), 'focus_keyword' => post_null('focus_keyword'), 'schema_type' => post('schema_type', 'WebPage')];
-            [$st, $d] = sbu('POST', 'page_seo?on_conflict=path', $row, ['Prefer: resolution=merge-duplicates,return=representation']);
+            [$st, $d] = dbu('POST', 'page_seo?on_conflict=path', $row, ['Prefer: resolution=merge-duplicates,return=representation']);
             write_result($st, $d, 'SEO saved for ' . $path . '.');
         } elseif ($a === 'seo_delete') {
-            [$st, $d] = sbu('DELETE', 'page_seo?path=eq.' . rawurlencode(post('path')));
+            [$st, $d] = dbu('DELETE', 'page_seo?path=eq.' . rawurlencode(post('path')));
             write_result($st, $d === [] ? [['ok' => 1]] : $d, 'Override removed.');
         } elseif ($a === 'redirect_add') {
             $old = '/' . trim(post('old_path'), '/');
@@ -298,19 +298,19 @@ function admin_page_seo(bool $withIntro = true): void
             if ($old === '/' || $new === '') {
                 flash('Enter both the old and new path.', 'err');
             } else {
-                [$st, $d] = sbu('POST', 'slug_redirects?on_conflict=old_path', ['old_path' => $old, 'new_path' => $new, 'active' => true, 'status_code' => in_array((int) post('status_code'), [301, 302], true) ? (int) post('status_code') : 301], ['Prefer: resolution=merge-duplicates,return=representation']);
+                [$st, $d] = dbu('POST', 'slug_redirects?on_conflict=old_path', ['old_path' => $old, 'new_path' => $new, 'active' => true, 'status_code' => in_array((int) post('status_code'), [301, 302], true) ? (int) post('status_code') : 301], ['Prefer: resolution=merge-duplicates,return=representation']);
                 write_result($st, $d, 'Redirect saved.');
             }
         } elseif ($a === 'redirect_toggle' && preg_match('/^[0-9a-f-]{36}$/', post('id'))) {
-            [$st, $d] = sbu('PATCH', 'slug_redirects?id=eq.' . post('id'), ['active' => post_bool('active')]);
+            [$st, $d] = dbu('PATCH', 'slug_redirects?id=eq.' . post('id'), ['active' => post_bool('active')]);
             write_result($st, $d, 'Redirect updated.');
         } elseif ($a === 'redirect_delete' && preg_match('/^[0-9a-f-]{36}$/', post('id'))) {
-            [$st, $d] = sbu('DELETE', 'slug_redirects?id=eq.' . post('id'));
+            [$st, $d] = dbu('DELETE', 'slug_redirects?id=eq.' . post('id'));
             write_result($st, $d === [] ? [['ok' => 1]] : $d, 'Redirect deleted.');
         }
         redirect(request_path(), 303);
     }
-    $rows = sbu_get('page_seo?select=*&order=path');
+    $rows = dbu_get('page_seo?select=*&order=path');
     $edit = null;
     foreach ($rows as $r) {
         if (($r['path'] ?? '') === ($_GET['path'] ?? null)) {
@@ -329,7 +329,7 @@ function admin_page_seo(bool $withIntro = true): void
         . f_input('og_title', 'Social title', $edit['og_title'] ?? '') . f_input('og_description', 'Social description', $edit['og_description'] ?? '')
         . f_select('schema_type', 'Structured data type', array_combine(['WebPage', 'Article', 'Product', 'CollectionPage', 'None'], ['WebPage', 'Article', 'Product', 'CollectionPage', 'None']), $edit['schema_type'] ?? 'WebPage')
         . '<div class="flex flex-col justify-end gap-2">' . f_check('noindex', 'Hide from search engines (noindex)', !empty($edit['noindex'])) . f_check('robots_follow', 'Allow link following', $edit['robots_follow'] ?? true) . '</div></div><button class="' . A_BTN . '">Save SEO</button></form>';
-    $reds = sbu_get('slug_redirects?select=*&order=created_at.desc');
+    $reds = dbu_get('slug_redirects?select=*&order=created_at.desc');
     $rt = '';
     foreach ($reds as $r) {
         $rt .= '<tr class="border-t border-border"><td class="py-2 pr-3">' . e($r['old_path']) . '</td><td class="pr-3">' . e($r['new_path']) . '</td><td class="pr-3">' . (int) $r['status_code'] . '</td><td class="whitespace-nowrap text-right">'

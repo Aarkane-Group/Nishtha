@@ -1,0 +1,4 @@
+# Uploaded files are data only: never execute scripts from here.
+php_flag engine off
+RemoveHandler .php .phtml .php5
+Options -ExecCGI -Indexes

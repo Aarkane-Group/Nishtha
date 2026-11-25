@@ -17,16 +17,20 @@ function json_out(array $data, int $status = 200): never
     exit;
 }
 
-function leads_db(): PDO
+/** POST /track — anonymous engagement events (call clicks, WhatsApp clicks…) stored in tracked_events. */
+function handle_track(): void
 {
-    $dir = dirname(__DIR__, 2) . '/storage';
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0777, true);
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        json_out(['ok' => false], 405);
     }
-    $db = new PDO('sqlite:' . $dir . '/leads.sqlite');
-    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $db->exec('CREATE TABLE IF NOT EXISTS leads (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, name TEXT, company TEXT, phone TEXT, email TEXT, product_interest TEXT, message TEXT, source_page TEXT, referrer TEXT, utm_source TEXT, utm_medium TEXT, utm_campaign TEXT, ip TEXT)');
-    return $db;
+    $in = json_decode((string) file_get_contents('php://input'), true) ?: [];
+    $type = preg_replace('/[^a-z0-9_]/i', '', (string) ($in['event_type'] ?? ''));
+    if ($type === '') {
+        json_out(['ok' => false], 422);
+    }
+    $cut = fn($k, $n) => isset($in[$k]) && $in[$k] !== null ? mb_substr((string) $in[$k], 0, $n) : null;
+    db_exec('POST', 'tracked_events', ['event_type' => mb_substr($type, 0, 60), 'label' => $cut('label', 500), 'page_path' => $cut('page_path', 500), 'referrer' => $cut('referrer', 500)]);
+    json_out(['ok' => true]);
 }
 
 /** POST /enquiry — same validation and abuse protections as submitEnquiry (enquiry.functions.ts). */
@@ -71,23 +75,21 @@ function handle_enquiry(): void
     }
 
     try {
-        $db = leads_db();
-        $recent = $db->prepare("SELECT COUNT(*) FROM leads WHERE phone = ? AND created_at >= ?");
+        $recent = db()->prepare('SELECT COUNT(*) FROM leads WHERE phone = ? AND created_at >= ?');
         $recent->execute([$d['phone'], gmdate('Y-m-d H:i:s', time() - 600)]);
         if ((int) $recent->fetchColumn() >= 3) {
             json_out(['ok' => false, 'error' => 'Please wait before sending another enquiry.'], 429);
         }
-        $st = $db->prepare('INSERT INTO leads (created_at,name,company,phone,email,product_interest,message,source_page,referrer,utm_source,utm_medium,utm_campaign,ip) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
-        $st->execute([gmdate('Y-m-d H:i:s'), $d['name'], $d['company'], $d['phone'], $d['email'], $d['product_interest'], $d['message'], $d['source_page'], $d['referrer'], $d['utm_source'], $d['utm_medium'], $d['utm_campaign'], $_SERVER['REMOTE_ADDR'] ?? '']);
+        $row = array_map(fn($v) => $v === '' ? null : $v, $d);
+        $row['ip'] = $_SERVER['REMOTE_ADDR'] ?? null;
+        [$st, $res] = db_exec('POST', 'leads', $row);
+        if ($st >= 300) {
+            throw new RuntimeException($res['message'] ?? 'insert failed');
+        }
     } catch (Throwable $ex) {
         json_out(['ok' => false, 'error' => 'Unable to send enquiry. Please call us instead.'], 500);
     }
 
-    // Optional: mirror into the live Supabase `leads` table when a service-role key is configured.
-    if (cfg('supabase_service_key')) {
-        $row = array_map(fn($v) => $v === '' ? null : $v, $d);
-        sb_request('POST', 'leads', $row, cfg('supabase_service_key'), ['Prefer: return=minimal']);
-    }
     if (cfg('enquiry_email')) {
         $body = '';
         foreach ($d as $k => $v) {
@@ -103,39 +105,68 @@ function handle_sitemap(): void
     $s = site();
     $origin = $s['url'];
     $overrides = [];
-    foreach (sb_get('page_seo?select=path,noindex&limit=1000') as $r) {
+    foreach (db_get('page_seo?select=path,noindex&limit=1000') as $r) {
         $overrides[$r['path']] = !empty($r['noindex']);
     }
+    // path => [lastmod, [[image path, caption], ...]]
     $entries = [];
-    foreach (['/', '/about', '/contact', '/industries', '/valve-automation', '/products', '/blog', '/fire-fighting-services', '/insulation-services'] as $p) {
-        $entries[$p] = null;
+    $static = [
+        '/' => ['/images/12.jpg', '/images/5.jpg', '/images/Nishtha-Engg-12-scaled.jpg'],
+        '/about' => [], '/contact' => [], '/industries' => ['/images/industries.jpg'], '/valve-automation' => ['/images/valve-automation.jpg'],
+        '/services' => array_map(fn($sv) => [$sv['image'], $sv['alt']], value_added_services()),
+        '/products' => [], '/blog' => [],
+    ];
+    foreach (services() as $sv) {
+        $static['/' . $sv['slug']] = [[$sv['image'], $sv['alt']]];
+    }
+    foreach ($static as $p => $imgs) {
+        $entries[$p] = [null, array_map(fn($i) => is_array($i) ? $i : [$i, $s['legalName']], $imgs)];
     }
     $cg = get_catalogue();
     $cats = [];
+    $types = [];
     foreach ($cg['categories'] as $c) {
         $cats[$c['id']] = $c;
         if (!empty($c['robots_index'])) {
-            $entries['/products/' . $c['slug']] = $c['updated_at'] ?? null;
+            $entries['/products/' . $c['slug']] = [$c['updated_at'] ?? null, !empty($c['image_url']) ? [[$c['image_url'], $c['name']]] : []];
         }
     }
     foreach ($cg['types'] as $t) {
         $c = $cats[$t['category_id']] ?? null;
+        $types[$t['id']] = [$t, $c];
         if ($c && !empty($c['robots_index']) && !empty($t['robots_index'])) {
-            $entries['/products/' . $c['slug'] . '/' . $t['slug']] = $t['updated_at'] ?? null;
+            $imgs = array_map(fn($i) => [$i, $t['name']], array_unique(array_filter(array_merge([$t['image_url'] ?? null], string_list($t['gallery'] ?? [])))));
+            $entries['/products/' . $c['slug'] . '/' . $t['slug']] = [$t['updated_at'] ?? null, $imgs];
+        }
+    }
+    foreach ($cg['variants'] as $v) {
+        [$t, $c] = $types[$v['product_type_id']] ?? [null, null];
+        if ($t && $c && !empty($c['robots_index']) && !empty($t['robots_index']) && ($v['robots_index'] ?? true)) {
+            $imgs = !empty($v['main_image_url']) ? [[$v['main_image_url'], $v['name']]] : [];
+            $entries['/products/' . $c['slug'] . '/' . $t['slug'] . '/' . $v['slug']] = [$v['updated_at'] ?? null, $imgs];
         }
     }
     foreach (get_published_posts() as $p) {
         if (!empty($p['robots_index'])) {
-            $entries['/blog/' . $p['slug']] = $p['updated_at'] ?? null;
+            $entries['/blog/' . $p['slug']] = [$p['updated_at'] ?? null, !empty($p['cover_image']) ? [[$p['cover_image'], $p['title']]] : []];
         }
     }
     header('Content-Type: application/xml; charset=utf-8');
-    echo '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
-    foreach ($entries as $path => $lastmod) {
+    echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
+    foreach ($entries as $path => [$lastmod, $imgs]) {
         if (!empty($overrides[$path])) {
             continue;
         }
-        echo '<url><loc>' . e($origin . ($path === '/' ? '' : $path)) . '</loc>' . ($lastmod ? '<lastmod>' . e($lastmod) . '</lastmod>' : '') . '</url>';
+        echo '<url><loc>' . e($origin . ($path === '/' ? '/' : $path)) . '</loc>';
+        if ($lastmod && ($t = strtotime($lastmod))) {
+            echo '<lastmod>' . date('Y-m-d', $t) . '</lastmod>';
+        }
+        foreach ($imgs as [$src, $caption]) {
+            if ($abs = abs_url($src)) {
+                echo '<image:image><image:loc>' . e($abs) . '</image:loc></image:image>';
+            }
+        }
+        echo "</url>\n";
     }
     echo '</urlset>';
 }
@@ -143,5 +174,22 @@ function handle_sitemap(): void
 function handle_robots(): void
 {
     header('Content-Type: text/plain; charset=utf-8');
-    echo "User-agent: *\nAllow: /\nDisallow: /storage\nDisallow: /app\nSitemap: " . site()['url'] . "/sitemap.xml\n";
+    echo "User-agent: *\nAllow: /\n"
+        . "Disallow: /admin\nDisallow: /auth\nDisallow: /enquiry\nDisallow: /track\n"
+        . "Disallow: /app/\nDisallow: /storage/\nDisallow: /database/\n"
+        . "\nSitemap: " . site()['url'] . "/sitemap.xml\n";
+}
+
+function serve_media(string $id): never
+{
+    $row = preg_match('/^[0-9a-f-]{36}$/', $id) ? (db_get('media_library?select=storage_path,mime_type&id=eq.' . $id)[0] ?? null) : null;
+    $file = $row ? dirname(__DIR__, 2) . '/uploads/' . $row['storage_path'] : null;
+    if ($file && is_file($file) && !str_contains($row['storage_path'], '..')) {
+        header('Content-Type: ' . $row['mime_type']);
+        header('Content-Length: ' . filesize($file));
+        header('Cache-Control: public, max-age=86400');
+        readfile($file);
+        exit;
+    }
+    redirect(rtrim(cfg('legacy_media_base'), '/') . '/api/public/media/' . rawurlencode($id), 302);
 }

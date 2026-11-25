@@ -63,9 +63,9 @@
     if (window.gtag) gtag('event', type, { event_category: 'engagement', event_label: label || location.pathname });
     if (window.clarity) window.clarity('event', type);
     try {
-      fetch(NG.supabaseUrl + '/rest/v1/tracked_events', {
+      fetch((NG.base || '') + '/track', {
         method: 'POST', keepalive: true,
-        headers: { apikey: NG.supabaseKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ event_type: type, label: label || null, page_path: location.pathname.replace(NG.base || '', '') || '/', referrer: document.referrer || null })
       }).catch(function () {});
     } catch (e) { /* analytics must never break the journey */ }

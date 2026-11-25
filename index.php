@@ -5,12 +5,12 @@
  */
 declare(strict_types=1);
 
-require __DIR__ . '/app/supabase.php';
+require __DIR__ . '/app/db.php';
 require __DIR__ . '/app/helpers.php';
 require __DIR__ . '/app/data.php';
 require __DIR__ . '/app/icons.php';
 require __DIR__ . '/app/layout.php';
-foreach (['home', 'static', 'catalogue', 'blog', 'system'] as $page) {
+foreach (['home', 'static', 'catalogue', 'blog', 'system', 'services'] as $page) {
     require __DIR__ . "/app/pages/$page.php";
 }
 foreach (['auth', 'ui', 'pages_core', 'pages_content', 'pages_system'] as $f) {
@@ -18,6 +18,14 @@ foreach (['auth', 'ui', 'pages_core', 'pages_content', 'pages_system'] as $f) {
 }
 
 $path = request_path();
+
+// One URL per page: /about/ → /about (301), keeping any query string.
+$rawPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+if ($path !== '/' && str_ends_with($rawPath, '/') && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+    $qs = $_SERVER['QUERY_STRING'] ?? '';
+    redirect($path . ($qs !== '' ? '?' . $qs : ''), 301);
+}
+
 $seg = $path === '/' ? [] : explode('/', trim($path, '/'));
 $n = count($seg);
 
@@ -28,11 +36,13 @@ $static = [
     '/contact'                 => 'page_contact',
     '/industries'              => 'page_industries',
     '/valve-automation'        => 'page_valve_automation',
+    '/services'                => 'page_services',
     '/products'                => 'page_products_index',
     '/blog'                    => 'page_blog_index',
     '/fire-fighting-services'  => fn() => page_service('fire-fighting-services'),
     '/insulation-services'     => fn() => page_service('insulation-services'),
     '/enquiry'                 => 'handle_enquiry',
+    '/track'                   => 'handle_track',
     '/sitemap.xml'             => 'handle_sitemap',
     '/robots.txt'              => 'handle_robots',
 ];
@@ -55,9 +65,9 @@ if ($seg && $seg[0] === 'admin') {
     admin_dispatch($seg);
     exit;
 }
-// Uploaded media lives in a private bucket; the live site serves it, so hand off to it.
+// Media library files: /api/public/media/{id} serves the local upload, or falls back to the old live site.
 if ($n === 4 && $seg[0] === 'api' && $seg[1] === 'public' && $seg[2] === 'media') {
-    redirect('https://nishthaglobal1.lovable.app/api/public/media/' . rawurlencode($seg[3] ?? ''), 302);
+    serve_media($seg[3]);
 }
 
 if (isset($static[$path])) {
