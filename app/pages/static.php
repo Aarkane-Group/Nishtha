@@ -5,20 +5,20 @@ function page_about(): void
 {
     $s = site();
     $head = page_head(
-        "About {$s['name']} | Valve Supplier & Automation Partner",
-        "{$s['legalName']} is an authorised channel partner for industrial valves, fittings and valve automation, supplying plants worldwide since {$s['foundedYear']}.",
+        "About {$s['name']} | Valve Manufacturer & Supplier",
+        "{$s['legalName']} manufactures and supplies industrial valves, fittings and valve automation packages for process plants worldwide since {$s['foundedYear']}.",
         '/about',
         'About Us'
     );
     $values = [
         ['Right product, first time', 'Selection based on actual process conditions, not just catalogue numbers.'],
-        ['Genuine supply', 'Authorised channel partnerships mean brand-warranted products with full traceability.'],
+        ['Built and tested in-house', 'Valves and automation packages manufactured and tested to international standards, with full traceability.'],
         ['Responsive support', 'Fast quotations, clear delivery commitments and after-sales help when you need it.'],
     ];
     $cards = implode('', array_map(fn($v) => '<article class="card-modern p-6"><h3 class="text-lg">' . e($v[0]) . '</h3><p class="mt-2 text-sm text-muted-foreground">' . e($v[1]) . '</p></article>', $values));
-    $content = page_header('About us', "{$s['legalName']}: your flow-control partner for process industries", "Founded in {$s['foundedYear']} and headquartered in {$s['city']}, we are an established supplier and authorised channel partner for industrial valves and pipe & tubing fittings — and an industrial valve automation house.", 'About Us')
+    $content = page_header('About us', "{$s['legalName']}: your flow-control partner for process industries", "Founded in {$s['foundedYear']} and headquartered in {$s['city']}, we manufacture and supply industrial valves and pipe & tubing fittings, and run an in-house valve automation house.", 'About Us')
         . section('<div class="grid gap-10 lg:grid-cols-2 lg:gap-16"><div class="space-y-4 text-muted-foreground"><h2 class="text-2xl text-foreground sm:text-3xl">Who we are</h2>'
-            . '<p>Our team combines product knowledge across leading valve and fitting brands with hands-on automation experience. We help EPC contractors, plant maintenance teams and OEM skid builders choose, automate and maintain the valves that keep their processes running safely.</p>'
+            . '<p>Our team combines valve manufacturing know-how with hands-on automation experience. We help EPC contractors, plant maintenance teams and OEM skid builders choose, automate and maintain the valves that keep their processes running safely.</p>'
             . '<p>From a single replacement valve to complete project packages with actuators, accessories and documentation, we take ownership of the supply from enquiry to commissioning support.</p></div>'
             . '<div class="grid gap-4">' . $cards . '</div></div>');
     render_layout($head, $content);
@@ -70,7 +70,7 @@ function page_valve_automation(): void
 {
     $s = site();
     $head = page_head(
-        "Valve Automation & Actuator Packages | {$s['name']}",
+        "Valve Automation Package Manufacturer | {$s['name']}",
         'Valve automation house: actuator sizing, mounting and testing with pneumatic and electric actuators, solenoid valves, limit switches and positioners.',
         '/valve-automation',
         'Valve Automation',
@@ -108,8 +108,8 @@ function page_products_index(): void
     $s = site();
     $cat = get_catalogue();
     $head = page_head(
-        "Industrial Valves & Pipe Fittings Supplier | {$s['name']}",
-        'Supplier of ball, gate, globe, check, butterfly and control valves, tube fittings, forged fittings and manifolds in carbon steel, stainless and alloys.',
+        "Industrial Valves & Fittings Manufacturer | {$s['name']}",
+        'Manufacturer and supplier of ball, gate, globe, check, butterfly and control valves, tube fittings and manifolds in carbon steel, stainless and alloys.',
         '/products',
         'Products'
     );
@@ -120,7 +120,7 @@ function page_products_index(): void
         . '<a href="' . url('/products/' . rawurlencode($g['slug'])) . '" class="mt-4 inline-block text-sm font-semibold text-primary">Explore ' . e($g['name']) . ' →</a></article>', $cat['categories']));
     $services = implode('', array_map(fn($sv) => '<a href="' . url('/' . $sv['slug']) . '" class="group relative isolate min-h-64 overflow-hidden rounded-md">' . img_tag($sv['image'], $sv['alt'], 'absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105') . '<div class="absolute inset-0 hero-overlay"></div><div class="relative p-7 text-steel-foreground"><h3 class="text-xl">' . e($sv['name']) . '</h3><p class="mt-2 max-w-md text-sm text-steel-foreground/80">' . e($sv['summary']) . '</p></div></a>', array_values(services())));
     $mats = implode('', array_map(fn($m) => '<li class="rounded-2xl border border-border bg-card px-5 py-4 text-sm font-medium shadow-panel">' . e($m) . '</li>', $materials));
-    $content = page_header('Product range', 'Industrial valves, fittings and flow-control components', 'A comprehensive, brand-warranted portfolio for process plants — selected against your media, pressure class, temperature and end connection, and supplied with full test documentation.', 'Products')
+    $content = page_header('Product range', 'Industrial valves, fittings and flow-control components', 'A comprehensive portfolio manufactured for process plants — selected against your media, pressure class, temperature and end connection, and supplied with full test documentation.', 'Products')
         . section('<div class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">' . $groups . '</div>')
         . '<section class="bg-muted/60"><div class="mx-auto max-w-7xl px-4 py-16 sm:px-6"><h2 class="text-2xl sm:text-3xl">Engineering services</h2><div class="mt-8 grid gap-5 md:grid-cols-2">' . $services . '</div></div></section>'
         . '<section class="bg-muted/60"><div class="mx-auto max-w-7xl px-4 py-16 sm:px-6"><h2 class="text-2xl sm:text-3xl">Materials and specifications</h2><p class="mt-4 max-w-2xl text-muted-foreground">Sizes from ½ inch to large bore, classes from 150# to 2500#, with flanged, butt-weld, socket-weld, threaded and wafer end connections.</p><ul class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">' . $mats . '</ul></div></section>'

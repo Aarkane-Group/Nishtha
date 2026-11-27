@@ -7,9 +7,9 @@ return [
     'site' => [
         'name'         => 'Nishtha Global',
         'legalName'    => 'Nishtha Engineering Services',
-        'tagline'      => 'Industrial Valves Supplier & Exporter',
+        'tagline'      => 'Industrial Valve Manufacturer & Supplier',
         'logo'         => '/images/Logo-Small.png',
-        'description'  => 'Nishtha Engineering Services is a one-stop solution for industrial valves — ball, butterfly, plug, gate, globe, check, API 6D, severe service and steam engineering products for Oil & Gas, Petrochemical, Process, Steel and Power industries.',
+        'description'  => 'Nishtha Engineering Services is a manufacturer and supplier of industrial valves and a one-stop solution for flow control — ball, butterfly, plug, gate, globe, check, API 6D, severe service and steam engineering products for Oil & Gas, Petrochemical, Process, Steel and Power industries.',
         'foundedYear'  => 2022,
         'city'         => 'Vadodara',
         'state'        => 'Gujarat',
@@ -42,7 +42,7 @@ return [
     'seo' => [
         // Sharing image used when a page has no image of its own (path or absolute URL).
         'default_og_image' => '/images/12.jpg',
-        'default_og_image_alt' => 'Industrial valves and flow-control equipment supplied by Nishtha Engineering Services',
+        'default_og_image_alt' => 'Industrial valves and flow-control equipment from Nishtha Engineering Services, manufacturer and supplier',
         'street_address'   => '307, Cascade Complex, Nizampura Rd, Near Chhani Jakat Naka Circle, Nizampura',
         'postal_code'      => '390024',
         // Optional: fill these in to strengthen local SEO (LocalBusiness structured data).

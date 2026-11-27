@@ -5,8 +5,8 @@ $s = site();
 $web = get_website_content();
 $home = $web['home'] ?? [];
 $cat = get_catalogue();
-$title = "Industrial Valve Supplier & Exporter | {$s['name']}";
-$description = 'Authorised channel partner for industrial valves, fittings and valve automation. Ball, gate, globe, check & butterfly valves supplied to projects worldwide.';
+$title = "Industrial Valve Manufacturer & Supplier | {$s['name']}";
+$description = 'Manufacturer and supplier of industrial valves, fittings and valve automation packages. Ball, gate, globe, check & butterfly valves for projects worldwide.';
 
 $defaults = [
     ['image' => '/images/12.jpg', 'eyebrow' => 'Valves · Fittings · Automation', 'title' => 'Industrial flow control, engineered around your process', 'text' => 'Reliable valve selection, project supply and documentation for demanding process industries.'],
@@ -140,7 +140,7 @@ ob_start(); ?>
 ) ?>
 
 <?php
-$points = ['Quotations typically within one working day', 'Genuine, brand-warranted products with test certificates', 'Retrofit and automation of existing manual valves'];
+$points = ['Quotations typically within one working day', 'Manufactured and tested products, supplied with full test certificates', 'Retrofit and automation of existing manual valves'];
 echo '<section class="relative overflow-hidden bg-muted/50"><div class="bg-dots pointer-events-none absolute inset-0 opacity-50"></div><div class="relative">' . section(
     '<div class="grid items-start gap-12 lg:grid-cols-2 lg:gap-16"><div><p class="eyebrow">Talk to us</p><h2 class="mt-5 text-3xl leading-tight sm:text-4xl lg:text-5xl">' . e($home['contact_title'] ?? '' ?: 'Talk to an application engineer') . '</h2>'
     . '<p class="mt-5 text-lg text-muted-foreground">' . e($home['contact_text'] ?? '' ?: 'Send us your line specification and we will come back with the right valve, actuator and accessory package — including delivery schedule and documentation.') . '</p>'

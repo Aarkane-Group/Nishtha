@@ -38,31 +38,36 @@ function admin_page_website(string $mode): void
         redirect(request_path(), 303);
     }
 
-    $save = '<button class="' . A_BTN . '">Save changes</button>';
+    $save = '<button class="' . A_BTN . '">' . icon('save') . 'Save changes</button>';
     if ($mode === 'homepage') {
         $h = $wc['home'] ?? [];
-        $cards = a_card('Homepage text', '<div class="grid gap-4">' . f_input('range_title', 'Product range heading', $h['range_title'] ?? '') . f_text('range_text', 'Product range text', $h['range_text'] ?? '', 2)
+        $cards = a_card('Homepage text', '<div class="grid gap-5 sm:grid-cols-2">' . f_input('range_title', 'Product range heading', $h['range_title'] ?? '') . f_text('range_text', 'Product range text', $h['range_text'] ?? '', 2)
             . f_input('support_title', 'What we supply heading', $h['support_title'] ?? '') . f_text('support_text', 'What we supply text', $h['support_text'] ?? '', 2)
-            . f_input('contact_title', 'Contact heading', $h['contact_title'] ?? '') . f_text('contact_text', 'Contact text', $h['contact_text'] ?? '', 3) . '</div>');
+            . f_input('contact_title', 'Contact heading', $h['contact_title'] ?? '') . f_text('contact_text', 'Contact text', $h['contact_text'] ?? '', 3) . '</div>', '<a href="' . url('/') . '" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-sm font-semibold text-primary">' . icon('external-link', 'size-4') . 'Preview</a>', 'file-text');
         $slides = array_pad($wc['slides'] ?? [], max(5, count($wc['slides'] ?? [])), ['image' => '', 'eyebrow' => '', 'title' => '', 'text' => '']);
         $sh = '';
         foreach ($slides as $i => $s) {
-            $sh .= '<div class="rounded-md border border-border p-4"><p class="mb-3 text-xs font-semibold uppercase text-muted-foreground">Slide ' . ($i + 1) . '</p><div class="grid gap-3 sm:grid-cols-2">'
+            $img = trim((string) ($s['image'] ?? ''));
+            $sh .= '<div class="grid gap-5 rounded-2xl border border-border p-4 sm:grid-cols-[180px_1fr]"><div><p class="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">Slide ' . ($i + 1) . '</p>'
+                . ($img ? '<span class="block aspect-[4/3] overflow-hidden rounded-xl border border-border">' . img_tag($img, 'Slide ' . ($i + 1), 'h-full w-full object-cover') . '</span>' : '<span class="flex aspect-[4/3] items-center justify-center rounded-xl border border-dashed border-border bg-muted/50 text-muted-foreground">' . icon('image', 'size-6') . '</span>')
+                . '</div><div class="grid gap-4 sm:grid-cols-2">'
                 . f_input('slide_image[' . $i . ']', 'Image path or URL', $s['image'] ?? '') . f_input('slide_eyebrow[' . $i . ']', 'Small heading', $s['eyebrow'] ?? '')
                 . '<div class="sm:col-span-2">' . f_input('slide_title[' . $i . ']', 'Title', $s['title'] ?? '') . '</div><div class="sm:col-span-2">' . f_text('slide_text[' . $i . ']', 'Text', $s['text'] ?? '', 2) . '</div></div></div>';
         }
-        $cards .= '<div class="mt-6">' . a_card('Hero slider (leave the image empty to remove a slide)', '<div class="space-y-4">' . $sh . '</div>') . '</div>';
+        $cards .= '<div class="mt-6">' . a_card('Hero slider', '<p class="mb-4 text-sm text-muted-foreground">Leave the image empty to remove a slide. Paste image paths from the Media Library.</p><div class="space-y-4">' . $sh . '</div>', '', 'image') . '</div>';
         $title = 'Homepage Sections';
     } elseif ($mode === 'global-settings') {
         $c = array_merge(array_intersect_key(site(), array_flip(['name', 'legalName', 'email', 'phone', 'address', 'logo'])), $wc['company'] ?? []);
-        $cards = a_card('Company details', '<div class="grid gap-4 sm:grid-cols-2">' . f_input('name', 'Brand name', $c['name']) . f_input('legalName', 'Legal name', $c['legalName']) . f_input('email', 'Email', $c['email']) . f_input('phone', 'Phone', $c['phone'])
-            . f_input('logo', 'Logo path or URL', $c['logo']) . '<div class="sm:col-span-2">' . f_text('address', 'Address', $c['address'], 3) . '</div></div>');
+        $cards = a_card('Company details', '<div class="grid gap-5 sm:grid-cols-2">' . f_input('name', 'Brand name', $c['name']) . f_input('legalName', 'Legal name', $c['legalName']) . f_input('email', 'Email', $c['email']) . f_input('phone', 'Phone', $c['phone'])
+            . f_input('logo', 'Logo path or URL', $c['logo']) . '<div class="sm:col-span-2">' . f_text('address', 'Address', $c['address'], 3) . '</div></div>', '', 'globe');
         $title = 'Global Settings';
     } else {
-        $cards = a_card('Admin preferences', f_select('landing', 'Open this screen after sign-in', ['/admin' => 'Dashboard', '/admin/products' => 'Products', '/admin/blog' => 'Blog posts', '/admin/enquiries' => 'Enquiries'], $prefs['landing'] ?? '/admin'));
+        $cards = a_card('Admin preferences', '<div class="max-w-md">' . f_select('landing', 'Open this screen after sign-in', ['/admin' => 'Dashboard', '/admin/products' => 'Products', '/admin/blog' => 'Blog posts', '/admin/enquiries' => 'Enquiries'], $prefs['landing'] ?? '/admin') . '</div>', '', 'sliders');
         $title = 'General Settings';
     }
-    admin_render($title, '<form method="post">' . f_csrf() . a_title($title, '', $save) . $cards . '</form>');
+    $ic = ['homepage' => 'house', 'global-settings' => 'globe'][$mode] ?? 'sliders';
+    $intro = ['homepage' => 'Edit the home page headings and hero slider.', 'global-settings' => 'Company name, contact details and logo used across the website.'][$mode] ?? 'Preferences for the admin panel.';
+    admin_render($title, '<form method="post">' . f_csrf() . a_title($title, $intro, $save, $ic) . $cards . '</form>');
 }
 
 /** Save an uploaded file under /uploads and return true on success. */
@@ -78,6 +83,11 @@ function admin_page_media(): void
 {
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         csrf_check();
+        if (post('action') === 'alt' && preg_match('/^[0-9a-f-]{36}$/', post('id'))) {
+            [$st, $d] = dbu('PATCH', 'media_library?id=eq.' . post('id'), ['alt_text' => post_null('alt_text'), 'title' => post_null('title')]);
+            write_result($st, $d, 'Details saved. The new alt text is used wherever this image appears.');
+            redirect('/admin/s/media' . (post('q') !== '' ? '?q=' . rawurlencode(post('q')) : ''), 303);
+        }
         if (post('action') === 'delete' && preg_match('/^[0-9a-f-]{36}$/', post('id'))) {
             [$st, $d] = dbu('DELETE', 'media_library?id=eq.' . post('id'));
             foreach ($d as $gone) {
@@ -108,22 +118,36 @@ function admin_page_media(): void
         redirect('/admin/s/media', 303);
     }
     $q = strtolower(trim((string) ($_GET['q'] ?? '')));
+    $all = dbu_get('media_library?select=*&order=created_at.desc');
     $items = '';
-    foreach (dbu_get('media_library?select=*&order=created_at.desc') as $m) {
+    foreach ($all as $m) {
         if ($q !== '' && !str_contains(strtolower($m['file_name'] . ' ' . $m['alt_text']), $q)) {
             continue;
         }
         $isImg = str_starts_with($m['mime_type'], 'image/');
-        $items .= '<div class="rounded-md border border-border bg-card p-3">' . ($isImg ? '<img src="' . e(url($m['public_url'])) . '" alt="" class="aspect-[4/3] w-full rounded object-contain" loading="lazy">' : '<div class="flex aspect-[4/3] items-center justify-center rounded bg-muted text-sm">PDF</div>')
-            . '<p class="mt-2 truncate text-sm font-medium">' . e($m['file_name']) . '</p><p class="text-xs text-muted-foreground">' . round($m['file_size'] / 1024) . ' KB</p>'
-            . '<input readonly value="' . e($m['public_url']) . '" onfocus="this.select()" class="mt-2 w-full rounded-sm border border-input bg-background px-2 py-1 text-xs">'
-            . '<form method="post" class="mt-2" data-confirm="Remove this file from the library?">' . f_csrf() . '<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="' . e($m['id']) . '"><button class="' . A_BTN_DANGER . '">Remove</button></form></div>';
+        $abs = site()['url'] . $m['public_url'];
+        $items .= '<div class="card-modern flex flex-col overflow-hidden">'
+            . '<div class="relative">' . ($isImg ? '<a href="' . e(url($m['public_url'])) . '" target="_blank" rel="noopener" class="img-stage block aspect-[4/3] p-3"><img src="' . e(url($m['public_url'])) . '" alt="' . e($m['alt_text'] ?? '') . '" class="zoom h-full w-full object-contain" loading="lazy"></a>'
+                : '<a href="' . e(url($m['public_url'])) . '" target="_blank" rel="noopener" class="flex aspect-[4/3] flex-col items-center justify-center gap-2 bg-muted text-muted-foreground">' . icon('file-text', 'size-10') . '<span class="text-xs font-bold uppercase">PDF</span></a>')
+            . (empty($m['alt_text']) && $isImg ? '<span class="absolute left-3 top-3">' . a_badge('No alt text', 'warn') . '</span>' : '') . '</div>'
+            . '<div class="flex flex-1 flex-col p-4"><p class="truncate text-sm font-semibold" title="' . e($m['file_name']) . '">' . e($m['file_name']) . '</p><p class="text-xs text-muted-foreground">' . round($m['file_size'] / 1024) . ' KB · ' . e(fmt_dt($m['created_at'])) . '</p>'
+            . '<details class="group mt-3"><summary class="flex cursor-pointer list-none items-center gap-1.5 text-xs font-semibold text-primary">' . icon('pencil', 'size-3.5') . 'Edit details</summary>'
+            . '<form method="post" class="mt-3 space-y-3">' . f_csrf() . '<input type="hidden" name="action" value="alt"><input type="hidden" name="id" value="' . e($m['id']) . '"><input type="hidden" name="q" value="' . e($_GET['q'] ?? '') . '">'
+            . f_input('alt_text', 'Alt text', $m['alt_text'] ?? '', 'placeholder="Describe the image"') . f_input('title', 'Title', $m['title'] ?? '') . '<button class="' . A_BTN . ' w-full !py-2">' . icon('save') . 'Save</button></form></details>'
+            . '<div class="mt-auto flex items-center gap-1.5 pt-4"><button type="button" data-copy="' . e($m['public_url']) . '" class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold transition-colors hover:border-primary/40 hover:text-primary">' . icon('copy', 'size-3.5') . '<span data-copy-label>Copy path</span></button>'
+            . a_icon_link(url($m['public_url']), 'external-link', 'Open file', true)
+            . a_icon_form(['action' => 'delete', 'id' => $m['id']], 'trash', 'Delete file', 'danger', 'Remove this file from the library? Pages still using it will show a broken image.') . '</div></div></div>';
     }
-    $up = '<form method="post" enctype="multipart/form-data" class="flex flex-wrap items-end gap-3">' . f_csrf() . '<label class="text-sm font-medium">File<input type="file" name="file" required accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" class="mt-1.5 block text-sm"></label>'
-        . f_input('alt_text', 'Alt text', '') . '<button class="' . A_BTN . '">Upload</button></form>';
-    admin_render('Media Library', a_title('Media Library', 'Images and PDFs for pages and articles. Paste a file\'s path into any image field.')
-        . a_card('Upload', $up) . '<form class="my-5 flex gap-2"><input name="q" value="' . e($_GET['q'] ?? '') . '" placeholder="Search media" class="' . A_INPUT . ' max-w-sm"><button class="' . A_BTN_OUT . '">Search</button></form>'
-        . '<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">' . ($items ?: '<p class="text-sm text-muted-foreground">No media yet.</p>') . '</div>');
+    $up = '<form method="post" enctype="multipart/form-data" class="grid gap-5 lg:grid-cols-[1.4fr_1fr_auto] lg:items-end">' . f_csrf()
+        . '<label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-muted/40 px-4 py-6 text-center transition-colors hover:border-primary/50 hover:bg-primary/5">'
+        . '<span class="inline-flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">' . icon('upload', 'size-5') . '</span><span class="text-sm font-semibold">Choose an image or PDF</span><span class="text-xs text-muted-foreground">JPG, PNG, WebP, GIF or PDF · max 20 MB</span>'
+        . '<input type="file" name="file" required accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" class="mt-1 max-w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary-foreground"></label>'
+        . f_input('alt_text', 'Alt text (for SEO)', '', 'placeholder="e.g. Stainless steel ball valve, flanged"') . '<button class="' . A_BTN . ' h-[46px]">' . icon('upload') . 'Upload</button></form>';
+    $missing = count(array_filter($all, fn($m) => str_starts_with($m['mime_type'], 'image/') && empty($m['alt_text'])));
+    admin_render('Media Library', a_title('Media Library', 'Images and PDFs for pages and articles. Copy a file\'s path into any image field.', '', 'image')
+        . a_card('Upload', $up, '', 'upload')
+        . '<div class="my-6 flex flex-wrap items-center justify-between gap-3"><p class="text-sm text-muted-foreground"><span class="font-semibold text-foreground">' . count($all) . '</span> files' . ($missing ? ' · <span class="font-semibold text-highlight-foreground">' . $missing . ' without alt text</span>' : '') . '</p>' . a_search('Search media…') . '</div>'
+        . ($items ? '<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">' . $items . '</div>' : a_card('', a_empty('image', $q ? 'No matching files' : 'No media yet', $q ? 'Try another search.' : 'Upload images and PDFs to use them on pages and blog posts.'))));
 }
 
 function admin_page_users(): void
@@ -184,19 +208,23 @@ function admin_page_users(): void
     $rows = db()->query('SELECT u.id, u.email, u.created_at, r.role FROM admin_users u LEFT JOIN user_roles r ON r.user_id = u.id ORDER BY u.created_at')->fetchAll();
     foreach ($rows as $r) {
         $role = $r['role'] ?: 'pending';
-        $opts = implode('', array_map(fn($x) => '<option' . ($x === $role ? ' selected' : '') . '>' . $x . '</option>', $roles));
+        $opts = implode('', array_map(fn($x) => '<option value="' . $x . '"' . ($x === $role ? ' selected' : '') . '>' . ucfirst($x) . '</option>', $roles));
         $self = $r['id'] === $me['uid'];
-        $tr .= '<tr class="border-t border-border"><td class="py-3 pr-3">' . e($r['email']) . ($self ? ' <span class="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">you</span>' : '') . '</td><td class="pr-3 text-xs">' . e(fmt_dt($r['created_at'])) . '</td><td class="pr-3">'
-            . '<form method="post" data-confirm="Change access for this account?">' . f_csrf() . '<input type="hidden" name="user_id" value="' . e($r['id']) . '"><select name="role" onchange="this.form.requestSubmit()"' . ($self ? ' disabled' : '') . ' class="rounded border border-input bg-background px-2 py-1 text-sm">' . $opts . '</select></form></td>'
-            . '<td><form method="post" class="flex gap-1">' . f_csrf() . '<input type="hidden" name="action" value="password"><input type="hidden" name="user_id" value="' . e($r['id']) . '"><input name="password" type="password" minlength="8" placeholder="New password" class="w-36 rounded border border-input bg-background px-2 py-1 text-xs"><button class="' . A_BTN_OUT . '">Set</button></form>'
-            . ($self ? '' : '<form method="post" class="mt-1" data-confirm="Delete this account?">' . f_csrf() . '<input type="hidden" name="action" value="delete"><input type="hidden" name="user_id" value="' . e($r['id']) . '"><button class="' . A_BTN_DANGER . '">Delete</button></form>') . '</td></tr>';
+        $tr .= '<tr><td><div class="flex items-center gap-3"><span class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-highlight font-display text-sm font-bold text-white">' . e(admin_initials($r['email'])) . '</span><div><p class="font-semibold">' . e($r['email']) . ($self ? ' ' . a_badge('You', 'primary') : '') . '</p><p class="text-xs text-muted-foreground">Added ' . e(fmt_dt($r['created_at'])) . '</p></div></div></td>'
+            . '<td><form method="post" data-confirm="Change access for this account?">' . f_csrf() . '<input type="hidden" name="user_id" value="' . e($r['id']) . '"><select name="role" onchange="this.form.requestSubmit()"' . ($self ? ' disabled' : '') . ' class="rounded-lg border border-input bg-card px-2.5 py-1.5 text-sm font-semibold">' . $opts . '</select></form></td>'
+            . '<td><form method="post" class="flex items-center gap-1.5">' . f_csrf() . '<input type="hidden" name="action" value="password"><input type="hidden" name="user_id" value="' . e($r['id']) . '"><input name="password" type="password" minlength="8" required placeholder="New password" class="w-40 rounded-lg border border-input bg-card px-2.5 py-1.5 text-sm"><button title="Set password" aria-label="Set password" class="inline-flex size-9 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary">' . icon('key', 'size-4') . '</button></form></td>'
+            . '<td>' . a_actions($self ? '' : a_icon_form(['action' => 'delete', 'user_id' => $r['id']], 'trash', 'Delete account', 'danger', 'Delete this account?')) . '</td></tr>';
     }
-    $help = '<div class="mt-6 border-t border-border pt-4 text-sm"><p><strong>Admin:</strong> edit and publish content, integrations and team access.</p><p><strong>Member:</strong> read content and enquiries; cannot publish or manage access.</p><p><strong>Pending:</strong> no admin access.</p></div>';
-    $new = '<form method="post" class="grid gap-3 sm:grid-cols-4 sm:items-end">' . f_csrf() . '<input type="hidden" name="action" value="create">' . f_input('email', 'Email', '') . '<label class="text-sm font-medium">Password<input name="password" type="password" minlength="8" required class="' . A_INPUT . '"></label>'
-        . f_select('role', 'Access', ['member' => 'Member', 'admin' => 'Admin', 'pending' => 'Pending'], 'member') . '<button class="' . A_BTN . '">Create account</button></form>';
-    admin_render('Admin Users', a_title('Admin Users & Roles', 'Everyone who can sign in to the dashboard.')
-        . a_card('Add a team member', $new) . '<div class="mt-5"></div>'
-        . a_card('', '<div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="text-xs uppercase text-muted-foreground"><tr><th class="py-2">Email</th><th>Added</th><th>Access</th><th>Account</th></tr></thead><tbody>' . $tr . '</tbody></table></div>' . $help));
+    $help = '<div class="mt-6 grid gap-3 sm:grid-cols-3">' . implode('', array_map(fn($x) => '<div class="rounded-2xl border border-border bg-card p-4"><p class="flex items-center gap-2 font-semibold">' . icon($x[0], 'size-4 text-primary') . $x[1] . '</p><p class="mt-1 text-sm text-muted-foreground">' . $x[2] . '</p></div>', [
+        ['lock', 'Admin', 'Edit and publish content, integrations and team access.'],
+        ['eye', 'Member', 'Read content and enquiries; cannot publish or manage access.'],
+        ['clock', 'Pending', 'No admin access until a role is given.'],
+    ])) . '</div>';
+    $new = '<form method="post" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_160px_auto] lg:items-end">' . f_csrf() . '<input type="hidden" name="action" value="create">' . f_input('email', 'Email', '', 'type="email" required placeholder="name@company.com"') . '<label class="block text-sm font-semibold text-foreground/85">Password<input name="password" type="password" minlength="8" required placeholder="At least 8 characters" class="' . A_INPUT . ' font-normal"></label>'
+        . f_select('role', 'Access', ['member' => 'Member', 'admin' => 'Admin', 'pending' => 'Pending'], 'member') . '<button class="' . A_BTN . ' h-[46px]">' . icon('user-plus') . 'Create</button></form>';
+    admin_render('Admin Users', a_title('Admin Users & Roles', 'Everyone who can sign in to the dashboard.', '', 'users')
+        . a_card('Add a team member', $new, '', 'user-plus') . '<div class="mt-6">'
+        . a_table(['Account', 'Access', 'Password', ''], $tr) . '</div>' . $help);
 }
 
 /** Route /admin/* */
