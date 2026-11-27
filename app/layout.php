@@ -2,8 +2,9 @@
 /** Layout and shared UI components (ports of src/components/site/*). */
 
 const BTN_BASE = 'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0';
-const BTN_PRIMARY_LG = BTN_BASE . ' bg-primary text-primary-foreground shadow hover:bg-primary/90 h-10 px-8';
-const BTN_OUTLINE_HERO_LG = BTN_BASE . ' border shadow-sm h-10 px-8 border-steel-foreground/30 bg-transparent text-steel-foreground hover:bg-steel-foreground/10 hover:text-steel-foreground';
+const BTN_PRIMARY_LG = BTN_BASE . ' rounded-full bg-primary text-primary-foreground shadow-glow hover:bg-primary/90 hover:-translate-y-0.5 transition-all h-12 px-7 text-[0.95rem] font-semibold';
+const BTN_OUTLINE_HERO_LG = BTN_BASE . ' rounded-full glass h-12 px-7 text-[0.95rem] font-semibold text-steel-foreground hover:bg-white/15 hover:text-steel-foreground';
+const BTN_OUTLINE_LG = BTN_BASE . ' rounded-full border border-border bg-card h-12 px-7 text-[0.95rem] font-semibold text-foreground shadow-panel hover:border-primary hover:text-primary';
 
 function nav_items(): array
 {
@@ -48,14 +49,14 @@ function mega_menu(array $catalogue): string
 {
     $cats = menu_categories($catalogue);
     ob_start(); ?>
-    <div class="group relative" data-megamenu>
-      <a href="<?= url('/products') ?>" class="inline-flex items-center gap-1 rounded-sm px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">Product <?= icon('chevron-down', 'h-3.5 w-3.5') ?></a>
+    <div class="group" data-megamenu>
+      <a href="<?= url('/products') ?>" class="inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-[0.9rem] font-medium transition-colors hover:bg-muted hover:text-foreground <?= str_starts_with(request_path(), '/products') ? 'bg-primary/10 text-primary' : 'text-foreground/70' ?>">Products <?= icon('chevron-down', 'h-3.5 w-3.5 transition-transform group-hover:rotate-180') ?></a>
       <?php if ($cats): ?>
-      <div class="invisible fixed left-1/2 top-16 z-50 w-[min(1100px,95vw)] -translate-x-1/2 translate-y-2 border border-border bg-popover opacity-0 shadow-lift transition-all group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+      <div class="invisible absolute left-1/2 top-full z-50 w-[min(1100px,95vw)] -translate-x-1/2 translate-y-3 overflow-hidden rounded-2xl border border-border bg-popover opacity-0 shadow-lift transition-all duration-200 group-hover:visible group-hover:translate-y-1 group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
         <div class="grid grid-cols-[260px_1fr]">
-          <ul class="border-r border-border bg-muted/50 py-3">
+          <ul class="border-r border-border bg-muted/60 p-3">
             <?php foreach ($cats as $i => $c): ?>
-            <li><a href="<?= e(category_href($c)) ?>" data-mega-tab="<?= $i ?>" class="flex items-center justify-between px-5 py-2.5 text-sm font-medium <?= $i === 0 ? 'bg-background text-primary' : 'text-popover-foreground hover:bg-background' ?>"><?= e($c['menu_label'] ?: $c['name']) ?> <?= icon('chevron-right', 'size-4') ?></a></li>
+            <li><a href="<?= e(category_href($c)) ?>" data-mega-tab="<?= $i ?>" class="flex items-center justify-between rounded-xl px-4 py-2.5 text-sm font-medium transition-colors <?= $i === 0 ? 'bg-background text-primary' : 'text-popover-foreground hover:bg-background' ?>"><?= e($c['menu_label'] ?: $c['name']) ?> <?= icon('chevron-right', 'size-4') ?></a></li>
             <?php endforeach; ?>
           </ul>
           <div class="max-h-[70vh] overflow-y-auto p-6">
@@ -74,9 +75,9 @@ function mega_menu(array $catalogue): string
                   </div>
                   <?php endforeach; ?>
                 </div>
-                <?php if (!empty($c['image_url'])): ?><?= img_tag($c['image_url'], $c['name'], 'hidden h-40 w-40 object-contain lg:block') ?><?php endif; ?>
+                <?php if (!empty($c['image_url'])): ?><div class="img-stage hidden rounded-2xl p-4 lg:block"><?= img_tag($c['image_url'], $c['name'], 'h-36 w-36 object-contain') ?></div><?php endif; ?>
               </div>
-              <a href="<?= url('/products/' . rawurlencode($c['slug'])) ?>" class="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-primary">View all <?= e($c['name']) ?> <?= icon('chevron-right', 'size-4') ?></a>
+              <a href="<?= url('/products/' . rawurlencode($c['slug'])) ?>" class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground">View all <?= e($c['name']) ?> <?= icon('arrow-right', 'size-4') ?></a>
             </div>
             <?php endforeach; ?>
           </div>
@@ -114,30 +115,42 @@ function site_header(): string
     $cat = get_catalogue();
     $path = request_path();
     ob_start(); ?>
-    <header class="sticky top-0 z-50 border-b border-border/70 bg-background/90 backdrop-blur">
-      <div class="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
-        <a href="<?= url('/') ?>" class="flex items-center gap-2.5" aria-label="<?= e($s['name']) ?> home">
-          <img src="<?= e(url($s['logo'])) ?>" alt="Nishtha Engineering Services" width="800" height="320" class="h-10 w-auto object-contain">
+    <div class="hidden bg-steel text-steel-foreground/75 lg:block">
+      <div class="mx-auto flex h-9 max-w-7xl items-center justify-between px-4 text-xs sm:px-6">
+        <p class="inline-flex items-center gap-2"><span class="relative flex size-2"><span class="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60"></span><span class="relative inline-flex size-2 rounded-full bg-success"></span></span>Industrial valves, automation &amp; project supply, delivered worldwide</p>
+        <div class="flex items-center gap-6">
+          <a href="<?= e($s['phoneHref']) ?>" data-track="call_click" data-label="topbar" class="inline-flex items-center gap-1.5 transition-colors hover:text-steel-foreground"><?= icon('phone', 'size-3.5') ?><?= e($s['phone']) ?></a>
+          <a href="<?= e($s['emailHref']) ?>" data-track="email_click" data-label="topbar" class="inline-flex items-center gap-1.5 transition-colors hover:text-steel-foreground"><?= icon('mail', 'size-3.5') ?><?= e($s['email']) ?></a>
+          <a href="<?= e($s['whatsappHref']) ?>" target="_blank" rel="noreferrer" data-track="whatsapp_click" data-label="topbar" class="inline-flex items-center gap-1.5 transition-colors hover:text-steel-foreground"><?= icon('message-circle', 'size-3.5') ?>WhatsApp</a>
+        </div>
+      </div>
+    </div>
+    <header data-site-header class="glass-light sticky top-0 z-50 border-b border-border/70 transition-shadow duration-300">
+      <div class="relative mx-auto flex h-[4.25rem] max-w-7xl items-center gap-3 px-4 sm:px-6">
+        <a href="<?= url('/') ?>" class="flex shrink-0 items-center" aria-label="<?= e($s['name']) ?> home">
+          <img src="<?= e(url($s['logo'])) ?>" alt="Nishtha Engineering Services" width="800" height="320" class="h-11 w-auto object-contain">
         </a>
-        <nav class="ml-auto hidden items-center gap-1 lg:flex">
+        <nav class="ml-auto hidden items-center gap-0.5 lg:flex" aria-label="Main">
           <?php foreach (nav_items() as [$to, $label]):
               if ($to === '/products') { echo mega_menu($cat); continue; }
               $active = $to === '/' ? $path === '/' : ($path === $to || str_starts_with($path, $to . '/')); ?>
-          <a href="<?= url($to) ?>" class="rounded-sm px-3 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground <?= $active ? 'bg-accent text-accent-foreground' : 'text-muted-foreground' ?>"><?= e($label) ?></a>
+          <a href="<?= url($to) ?>"<?= $active ? ' aria-current="page"' : '' ?> class="rounded-full px-3.5 py-2 text-[0.9rem] font-medium transition-colors <?= $active ? 'bg-primary/10 text-primary' : 'text-foreground/70 hover:bg-muted hover:text-foreground' ?>"><?= e($label) ?></a>
           <?php endforeach; ?>
         </nav>
-        <a href="<?= e($s['phoneHref']) ?>" data-track="call_click" data-label="header" class="ml-auto inline-flex items-center gap-2 rounded-sm bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 lg:ml-0">
-          <?= icon('phone', 'h-4 w-4') ?><span class="hidden sm:inline">Call now</span>
-        </a>
-        <button type="button" data-menu-toggle class="rounded-sm p-2 text-foreground transition-colors hover:bg-accent lg:hidden" aria-label="Open menu" aria-expanded="false">
-          <span data-menu-open><?= icon('menu', 'h-5 w-5') ?></span><span data-menu-close class="hidden"><?= icon('x', 'h-5 w-5') ?></span>
-        </button>
+        <div class="ml-auto flex items-center gap-2 lg:ml-3">
+          <a href="<?= e($s['phoneHref']) ?>" data-track="call_click" data-label="header" aria-label="Call <?= e($s['phone']) ?>" class="inline-flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary lg:hidden xl:inline-flex"><?= icon('phone', 'size-4') ?></a>
+          <a href="<?= url('/contact') ?>" class="hidden h-10 items-center gap-1.5 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-glow transition-all hover:-translate-y-0.5 hover:bg-primary/90 sm:inline-flex">Get a quote <?= icon('arrow-right', 'size-4') ?></a>
+          <button type="button" data-menu-toggle class="inline-flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted lg:hidden" aria-label="Open menu" aria-expanded="false">
+            <span data-menu-open><?= icon('menu', 'h-5 w-5') ?></span><span data-menu-close class="hidden"><?= icon('x', 'h-5 w-5') ?></span>
+          </button>
+        </div>
       </div>
-      <nav data-mobile-nav class="hidden border-t border-border bg-background px-4 pb-4 lg:hidden">
+      <nav data-mobile-nav class="hidden max-h-[calc(100vh-4.25rem)] overflow-y-auto border-t border-border bg-background px-4 pb-6 lg:hidden" aria-label="Mobile">
         <?php foreach (nav_items() as [$to, $label]):
             if ($to === '/products') { echo mobile_product_menu($cat); continue; } ?>
-        <a href="<?= url($to) ?>" class="block border-b border-border/60 py-3 text-sm font-medium text-foreground last:border-0"><?= e($label) ?></a>
+        <a href="<?= url($to) ?>" class="block border-b border-border/60 py-3.5 text-[0.95rem] font-medium text-foreground last:border-0"><?= e($label) ?></a>
         <?php endforeach; ?>
+        <a href="<?= url('/contact') ?>" class="mt-4 flex h-12 items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-glow">Get a quote <?= icon('arrow-right', 'size-4') ?></a>
       </nav>
     </header>
     <?php return ob_get_clean();
@@ -146,47 +159,71 @@ function site_header(): string
 function site_footer(): string
 {
     $s = site();
+    $band = !in_array(request_path(), ['/', '/contact'], true);
     ob_start(); ?>
-    <footer class="surface-steel mt-24">
-      <div class="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-5">
-        <div class="md:col-span-2">
-          <p class="font-display text-lg font-bold"><?= e($s['legalName']) ?></p>
-          <p class="mt-3 max-w-md text-sm text-steel-foreground/75"><?= e($s['description']) ?></p>
-          <div class="mt-6 h-1 w-20 section-rule rounded-full"></div>
+    <?php if ($band): ?>
+    <section class="mx-auto mt-24 max-w-7xl px-4 sm:px-6" data-reveal>
+      <div class="surface-steel relative isolate overflow-hidden rounded-[2rem] px-6 py-14 sm:px-12 lg:flex lg:items-center lg:justify-between lg:gap-10 lg:py-16">
+        <div class="bg-grid absolute inset-0 -z-10"></div>
+        <div class="glow-primary absolute -right-24 -top-24 -z-10 size-96"></div>
+        <div class="glow-amber absolute -bottom-32 left-10 -z-10 size-80"></div>
+        <div class="max-w-2xl">
+          <p class="eyebrow-dark">Start your project</p>
+          <h2 class="mt-5 text-3xl leading-tight text-steel-foreground sm:text-4xl">Send us your valve list. We&rsquo;ll send back the right package.</h2>
+          <p class="mt-4 text-steel-foreground/70">Datasheets, BOMs or a single line item: application engineers reply with options, lead time and documentation, usually within one working day.</p>
         </div>
-        <div>
-          <p class="font-display text-sm font-bold uppercase tracking-[0.16em]">Explore</p>
-          <ul class="mt-4 space-y-2 text-sm text-steel-foreground/75">
+        <div class="mt-8 flex flex-wrap gap-3 lg:mt-0 lg:shrink-0">
+          <a href="<?= url('/contact') ?>" class="<?= BTN_PRIMARY_LG ?>">Request a quotation <?= icon('arrow-right') ?></a>
+          <a href="<?= e($s['whatsappHref']) ?>" target="_blank" rel="noreferrer" data-track="whatsapp_click" data-label="cta-band" class="<?= BTN_OUTLINE_HERO_LG ?>"><?= icon('message-circle') ?> WhatsApp us</a>
+        </div>
+      </div>
+    </section>
+    <?php endif; ?>
+    <footer class="surface-steel relative overflow-hidden <?= $band ? 'mt-20' : '' ?>">
+      <div class="bg-grid pointer-events-none absolute inset-0 opacity-60"></div>
+      <div class="relative mx-auto grid max-w-7xl gap-10 px-4 pb-12 pt-16 sm:px-6 md:grid-cols-2 lg:grid-cols-12">
+        <div class="lg:col-span-4">
+          <img src="<?= url('/images/NG-Logo_White_Small.png') ?>" alt="<?= e($s['legalName']) ?>"<?= img_size_attrs('/images/NG-Logo_White_Small.png') ?> class="h-14 w-auto" loading="lazy"><p class="mt-4 font-display text-xl font-bold text-steel-foreground"><?= e($s['legalName']) ?></p>
+          <p class="mt-5 max-w-sm text-sm leading-relaxed text-steel-foreground/70"><?= e($s['description']) ?></p>
+          <div class="mt-6 flex gap-2">
+            <a href="<?= e($s['phoneHref']) ?>" data-track="call_click" data-label="footer-icon" aria-label="Call" class="glass inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-white/15"><?= icon('phone', 'size-4') ?></a>
+            <a href="<?= e($s['whatsappHref']) ?>" target="_blank" rel="noreferrer" data-track="whatsapp_click" data-label="footer-icon" aria-label="WhatsApp" class="glass inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-white/15"><?= icon('message-circle', 'size-4') ?></a>
+            <a href="<?= e($s['emailHref']) ?>" data-track="email_click" data-label="footer-icon" aria-label="Email" class="glass inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-white/15"><?= icon('mail', 'size-4') ?></a>
+          </div>
+        </div>
+        <div class="lg:col-span-2">
+          <p class="text-xs font-bold uppercase tracking-[0.18em] text-highlight">Explore</p>
+          <ul class="mt-5 space-y-2.5 text-sm text-steel-foreground/70">
             <?php foreach ([['/products', 'Valves &amp; Fittings'], ['/valve-automation', 'Valve Automation'], ['/services', 'Valve Services'], ['/industries', 'Industries Served'], ['/about', 'About Us'], ['/blog', 'Blog'], ['/contact', 'Request a Quote']] as [$to, $label]): ?>
-            <li><a href="<?= url($to) ?>" class="hover:text-steel-foreground"><?= $label ?></a></li>
+            <li><a href="<?= url($to) ?>" class="transition-colors hover:text-steel-foreground"><?= $label ?></a></li>
             <?php endforeach; ?>
           </ul>
         </div>
-        <div>
-          <p class="font-display text-sm font-bold uppercase tracking-[0.16em]">Products &amp; services</p>
-          <ul class="mt-4 space-y-2 text-sm text-steel-foreground/75">
+        <div class="lg:col-span-3">
+          <p class="text-xs font-bold uppercase tracking-[0.18em] text-highlight">Products &amp; services</p>
+          <ul class="mt-5 space-y-2.5 text-sm text-steel-foreground/70">
             <?php foreach (get_catalogue()['categories'] as $c): ?>
-            <li><a href="<?= url('/products/' . rawurlencode($c['slug'])) ?>" class="hover:text-steel-foreground"><?= e($c['name']) ?></a></li>
+            <li><a href="<?= url('/products/' . rawurlencode($c['slug'])) ?>" class="transition-colors hover:text-steel-foreground"><?= e($c['name']) ?></a></li>
             <?php endforeach; ?>
             <?php foreach (services() as $sv): ?>
-            <li><a href="<?= url('/' . $sv['slug']) ?>" class="hover:text-steel-foreground"><?= e($sv['name']) ?></a></li>
+            <li><a href="<?= url('/' . $sv['slug']) ?>" class="transition-colors hover:text-steel-foreground"><?= e($sv['name']) ?></a></li>
             <?php endforeach; ?>
           </ul>
         </div>
-        <div>
-          <p class="font-display text-sm font-bold uppercase tracking-[0.16em]">Get in touch</p>
-          <ul class="mt-4 space-y-3 text-sm text-steel-foreground/80">
-            <li><a href="<?= e($s['phoneHref']) ?>" data-track="call_click" data-label="footer" class="inline-flex items-center gap-2 hover:text-steel-foreground"><?= icon('phone') ?> <?= e($s['phone']) ?></a></li>
-            <li><a href="<?= e($s['whatsappHref']) ?>" target="_blank" rel="noreferrer" data-track="whatsapp_click" data-label="footer" class="inline-flex items-center gap-2 hover:text-steel-foreground"><?= icon('message-circle') ?> WhatsApp</a></li>
-            <li><a href="<?= e($s['emailHref']) ?>" data-track="email_click" data-label="footer" class="inline-flex items-center gap-2 hover:text-steel-foreground"><?= icon('mail') ?> <?= e($s['email']) ?></a></li>
-            <li class="inline-flex items-start gap-2"><?= icon('map-pin', 'mt-0.5 h-4 w-4 shrink-0') ?> <?= e($s['address']) ?></li>
+        <div class="lg:col-span-3">
+          <p class="text-xs font-bold uppercase tracking-[0.18em] text-highlight">Get in touch</p>
+          <ul class="mt-5 space-y-4 text-sm text-steel-foreground/75">
+            <li><a href="<?= e($s['phoneHref']) ?>" data-track="call_click" data-label="footer" class="inline-flex items-center gap-2.5 transition-colors hover:text-steel-foreground"><?= icon('phone', 'size-4 text-highlight') ?> <?= e($s['phone']) ?></a></li>
+            <li><a href="<?= e($s['whatsappHref']) ?>" target="_blank" rel="noreferrer" data-track="whatsapp_click" data-label="footer" class="inline-flex items-center gap-2.5 transition-colors hover:text-steel-foreground"><?= icon('message-circle', 'size-4 text-highlight') ?> WhatsApp</a></li>
+            <li><a href="<?= e($s['emailHref']) ?>" data-track="email_click" data-label="footer" class="inline-flex items-center gap-2.5 transition-colors hover:text-steel-foreground"><?= icon('mail', 'size-4 text-highlight') ?> <?= e($s['email']) ?></a></li>
+            <li class="flex items-start gap-2.5"><?= icon('map-pin', 'mt-0.5 size-4 shrink-0 text-highlight') ?> <span><?= e($s['address']) ?></span></li>
           </ul>
         </div>
       </div>
-      <div class="border-t border-steel-foreground/15">
-        <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-steel-foreground/60 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>© <?= date('Y') ?> <?= e($s['legalName']) ?>. All rights reserved.</p>
-          <a href="<?= url('/admin') ?>" data-no-ajax class="hover:text-steel-foreground">Team dashboard</a>
+      <div class="relative border-t border-steel-foreground/10">
+        <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-steel-foreground/55 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p>&copy; <?= date('Y') ?> <?= e($s['legalName']) ?>. All rights reserved.</p>
+          <a href="<?= url('/admin') ?>" data-no-ajax class="transition-colors hover:text-steel-foreground">Team dashboard</a>
         </div>
       </div>
     </footer>
@@ -330,34 +367,37 @@ function render_layout(array $head, string $content, ?int $status = null): void
 function page_header(string $eyebrow, string $title, string $intro, ?string $crumb = null): string
 {
     $path = request_path();
-    $trail = $path !== '/' ? breadcrumb_nav([['Home', '/'], [$crumb ?? $eyebrow, null]]) : '';
-    return $trail . '<section class="surface-steel"><div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20">'
-        . '<p class="text-xs font-semibold uppercase tracking-[0.22em] text-highlight">' . e($eyebrow) . '</p>'
-        . '<h1 class="mt-4 max-w-3xl text-3xl leading-tight sm:text-4xl lg:text-5xl">' . e($title) . '</h1>'
-        . '<p class="mt-5 max-w-2xl text-base text-steel-foreground/75 lg:text-lg">' . e($intro) . '</p></div></section>';
+    $trail = $path !== '/' ? breadcrumb_nav([['Home', '/'], [$crumb ?? $eyebrow, null]], 'dark') : '';
+    return '<section class="surface-steel relative isolate overflow-hidden">'
+        . '<div class="bg-grid absolute inset-0 -z-10"></div><div class="glow-primary absolute -right-32 -top-40 -z-10 size-[34rem]"></div><div class="glow-amber absolute -bottom-40 left-1/4 -z-10 size-96 opacity-60"></div>'
+        . $trail
+        . '<div class="mx-auto max-w-7xl px-4 pb-20 pt-10 sm:px-6 lg:pb-24 lg:pt-14">'
+        . '<p class="eyebrow-dark" data-reveal>' . e($eyebrow) . '</p>'
+        . '<h1 class="mt-5 max-w-4xl text-4xl leading-[1.08] sm:text-5xl lg:text-6xl" data-reveal>' . e($title) . '</h1>'
+        . '<p class="mt-6 max-w-2xl text-base leading-relaxed text-steel-foreground/70 lg:text-lg" data-reveal>' . e($intro) . '</p></div></section>';
 }
 
 function section(string $inner, string $class = ''): string
 {
-    return '<section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20 ' . $class . '">' . $inner . '</section>';
+    return '<section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-24 ' . $class . '" data-reveal>' . $inner . '</section>';
 }
 
 function contact_strip(string $source): string
 {
     $s = site();
     ob_start(); ?>
-    <div class="grid gap-3 sm:grid-cols-3">
-      <a href="<?= e($s['phoneHref']) ?>" data-track="call_click" data-label="<?= e($source) ?>" class="flex items-center gap-3 rounded-md border border-border bg-card p-4 transition-colors hover:border-primary">
-        <?= icon('phone', 'h-5 w-5 text-primary') ?>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <a href="<?= e($s['phoneHref']) ?>" data-track="call_click" data-label="<?= e($source) ?>" class="card-modern flex items-center gap-3 p-4">
+        <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10"><?= icon('phone', 'h-5 w-5 text-primary') ?></span>
         <span><span class="block text-xs uppercase tracking-wider text-muted-foreground">Call</span><span class="block text-sm font-semibold"><?= e($s['phone']) ?></span></span>
       </a>
-      <a href="<?= e($s['whatsappHref']) ?>" target="_blank" rel="noreferrer" data-track="whatsapp_click" data-label="<?= e($source) ?>" class="flex items-center gap-3 rounded-md border border-border bg-card p-4 transition-colors hover:border-primary">
-        <?= icon('message-circle', 'h-5 w-5 text-success') ?>
+      <a href="<?= e($s['whatsappHref']) ?>" target="_blank" rel="noreferrer" data-track="whatsapp_click" data-label="<?= e($source) ?>" class="card-modern flex items-center gap-3 p-4">
+        <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-success/10"><?= icon('message-circle', 'h-5 w-5 text-success') ?></span>
         <span><span class="block text-xs uppercase tracking-wider text-muted-foreground">WhatsApp</span><span class="block text-sm font-semibold">Chat with sales</span></span>
       </a>
-      <a href="<?= e($s['emailHref']) ?>" data-track="email_click" data-label="<?= e($source) ?>" class="flex items-center gap-3 rounded-md border border-border bg-card p-4 transition-colors hover:border-primary">
-        <?= icon('mail', 'h-5 w-5 text-highlight') ?>
-        <span><span class="block text-xs uppercase tracking-wider text-muted-foreground">Email</span><span class="block text-sm font-semibold"><?= e($s['email']) ?></span></span>
+      <a href="<?= e($s['emailHref']) ?>" data-track="email_click" data-label="<?= e($source) ?>" class="card-modern flex min-w-0 items-center gap-3 p-4 sm:col-span-2">
+        <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-highlight/15"><?= icon('mail', 'h-5 w-5 text-highlight') ?></span>
+        <span class="min-w-0"><span class="block text-xs uppercase tracking-wider text-muted-foreground">Email</span><span class="block text-sm font-semibold break-all"><?= e($s['email']) ?></span></span>
       </a>
     </div>
     <?php return ob_get_clean();
@@ -368,17 +408,18 @@ function lead_form(string $sourcePage, ?string $productName = null): string
     $interests = ['Industrial valves', 'Pipe & tubing fittings', 'Valve automation', 'Spares & servicing', 'Other'];
     $options = ($productName && !in_array($productName, $interests, true)) ? array_merge([$productName], $interests) : $interests;
     $selected = $productName ?? $interests[0];
-    $field = 'mt-1.5 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring';
+    $field = 'mt-1.5 w-full border text-sm';
     ob_start(); ?>
     <div data-lead-wrap>
-      <div data-lead-done class="hidden rounded-md border border-success/40 bg-card p-8 text-center shadow-panel">
+      <div data-lead-done class="hidden rounded-3xl border border-success/40 bg-card p-10 text-center shadow-lift">
         <h3 class="text-xl">Thank you — enquiry received</h3>
         <p class="mt-3 text-sm text-muted-foreground">An application engineer will review your requirement and reply within one working day.</p>
         <button type="button" data-lead-again class="mt-6 rounded-sm border border-input px-4 py-2 text-sm font-medium transition-colors hover:bg-accent">Send another enquiry</button>
       </div>
-      <form data-lead-form action="<?= url('/enquiry') ?>" method="post" class="rounded-md border border-border bg-card p-6 shadow-panel sm:p-8">
+      <form data-lead-form action="<?= url('/enquiry') ?>" method="post" class="relative rounded-3xl border border-border bg-card p-6 shadow-lift sm:p-9">
         <input type="hidden" name="source_page" value="<?= e($sourcePage) ?>">
-        <h3 class="text-xl">Request a quotation</h3>
+        <p class="eyebrow">Free quotation</p>
+        <h3 class="mt-4 text-2xl">Request a quotation</h3>
         <p class="mt-2 text-sm text-muted-foreground">Share your specification — size, class, media and quantity — and we will revert with availability and pricing.</p>
         <p data-lead-error class="mt-4 hidden rounded-sm border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"></p>
         <div class="mt-6 grid gap-4 sm:grid-cols-2">
@@ -399,7 +440,8 @@ function lead_form(string $sourcePage, ?string $productName = null): string
         <input type="hidden" name="referrer" value="">
         <input type="hidden" name="utm_source" value=""><input type="hidden" name="utm_medium" value=""><input type="hidden" name="utm_campaign" value="">
         <div data-recaptcha class="mt-4 overflow-x-auto"></div>
-        <button type="submit" class="mt-6 w-full rounded-sm bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60">Send enquiry</button>
+        <button type="submit" class="mt-7 h-12 w-full rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-glow transition-all hover:-translate-y-0.5 hover:bg-primary/90 disabled:opacity-60">Send enquiry</button>
+        <p class="mt-3 text-center text-xs text-muted-foreground">We reply within one working day. Your details are never shared.</p>
       </form>
     </div>
     <?php return ob_get_clean();

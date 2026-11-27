@@ -96,8 +96,27 @@
     document.head.appendChild(recaptchaScript);
   }
 
+  /* ================= Scroll reveal + header state ================= */
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var revealObs = ('IntersectionObserver' in window && !reduceMotion) ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) {
+      if (en.isIntersecting) { en.target.classList.add('is-visible'); revealObs.unobserve(en.target); }
+    });
+  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 }) : null;
+  if (revealObs) document.documentElement.classList.add('js-reveal');
+  function revealInit() {
+    $$('[data-reveal]').forEach(function (el) { if (revealObs) revealObs.observe(el); else el.classList.add('is-visible'); });
+  }
+  function onScroll() {
+    var h = $('[data-site-header]');
+    if (h) h.classList.toggle('is-scrolled', window.scrollY > 8);
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+
   /* ================= Per-page behaviour (re-run after every AJAX swap) ================= */
   function initPage() {
+    revealInit();
+    onScroll();
     /* Header: mobile menu */
     var toggle = $('[data-menu-toggle]');
     var mobileNav = $('[data-mobile-nav]');

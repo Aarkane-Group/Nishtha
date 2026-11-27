@@ -12,7 +12,7 @@ function page_blog_index(): void
     $posts = get_published_posts();
     $cards = '';
     foreach ($posts as $p) {
-        $cards .= '<article class="overflow-hidden rounded-md border border-border bg-card shadow-panel">' . img_tag($p['cover_image'] ?: '/images/gallery2-1.png', $p['title'], 'aspect-[16/9] w-full object-cover') . ''
+        $cards .= '<article class="card-modern overflow-hidden">' . img_tag($p['cover_image'] ?: '/images/gallery2-1.png', $p['title'], 'aspect-[16/9] w-full object-cover') . ''
             . '<div class="p-6"><p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">' . icon('calendar-days', 'h-3.5 w-3.5') . e(fmt_date($p['published_at'])) . '</p>'
             . '<h2 class="mt-3 text-xl">' . e($p['title']) . '</h2><p class="mt-3 line-clamp-3 text-sm text-muted-foreground">' . e($p['excerpt'] ?? '') . '</p>'
             . '<a href="' . url('/blog/' . rawurlencode($p['slug'])) . '" class="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-primary">Read article ' . icon('arrow-right') . '</a></div></article>';
@@ -80,9 +80,9 @@ function page_blog_post(string $slug): void
     foreach (array_slice(array_values(array_filter(get_published_posts(), fn($x) => $x['slug'] !== $p['slug'])), 0, 3) as $x) {
         $related .= '<a href="' . url('/blog/' . rawurlencode($x['slug'])) . '" class="block rounded-md border border-border bg-card p-5 shadow-panel transition-shadow hover:shadow-lift"><p class="text-xs text-muted-foreground">' . e(fmt_date($x['published_at'])) . '</p><h3 class="mt-2 text-base">' . e($x['title']) . '</h3></a>';
     }
-    $cats = implode('', array_map(fn($c) => '<li><a href="' . url('/products/' . rawurlencode($c['slug'])) . '" class="inline-block rounded-sm border border-border bg-card px-3 py-2 text-sm font-medium hover:border-primary hover:text-primary">' . e($c['name']) . '</a></li>', get_catalogue()['categories']));
+    $cats = implode('', array_map(fn($c) => '<li><a href="' . url('/products/' . rawurlencode($c['slug'])) . '" class="inline-block rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:border-primary hover:text-primary">' . e($c['name']) . '</a></li>', get_catalogue()['categories']));
     $more = ($related ? section('<h2 class="text-2xl">Related articles</h2><div class="mt-6 grid gap-5 md:grid-cols-3">' . $related . '</div>') : '')
-        . section('<h2 class="text-2xl">Explore our product range</h2><ul class="mt-6 flex flex-wrap gap-3">' . $cats . '</ul><a href="' . url('/contact') . '" class="mt-8 inline-block rounded-sm bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90">Request a quotation</a>');
+        . section('<h2 class="text-2xl">Explore our product range</h2><ul class="mt-6 flex flex-wrap gap-3">' . $cats . '</ul><a href="' . url('/contact') . '" class="mt-8 inline-flex h-12 items-center rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground shadow-glow transition-all hover:-translate-y-0.5 hover:bg-primary/90">Request a quotation</a>');
     $content = breadcrumb_nav([['Home', '/'], ['Blog', '/blog'], [$p['title'], null]]) . '<article><header class="surface-steel"><div class="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:py-20"><a href="' . url('/blog') . '" class="inline-flex items-center gap-2 text-sm text-steel-foreground/75">' . icon('arrow-left', 'size-4') . 'All articles</a>'
         . '<h1 class="mt-7 text-3xl leading-tight sm:text-5xl">' . e($p['title']) . '</h1>'
         . '<p class="mt-5 inline-flex items-center gap-2 text-sm text-steel-foreground/70">' . icon('calendar-days', 'size-4') . e(fmt_date($p['published_at'])) . ($p['author_name'] ? ' · ' . e($p['author_name']) : '') . '</p></div></header>'

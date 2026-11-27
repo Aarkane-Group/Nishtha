@@ -15,8 +15,8 @@ function page_about(): void
         ['Genuine supply', 'Authorised channel partnerships mean brand-warranted products with full traceability.'],
         ['Responsive support', 'Fast quotations, clear delivery commitments and after-sales help when you need it.'],
     ];
-    $cards = implode('', array_map(fn($v) => '<article class="rounded-md border border-border bg-card p-6 shadow-panel"><h3 class="text-lg">' . e($v[0]) . '</h3><p class="mt-2 text-sm text-muted-foreground">' . e($v[1]) . '</p></article>', $values));
-    $content = page_header('About us', "{$s['legalName']}: your flow-control partner in {$s['state']}", "Founded in {$s['foundedYear']} and headquartered in {$s['city']}, we are an established supplier and authorised channel partner for industrial valves and pipe & tubing fittings — and an industrial valve automation house.", 'About Us')
+    $cards = implode('', array_map(fn($v) => '<article class="card-modern p-6"><h3 class="text-lg">' . e($v[0]) . '</h3><p class="mt-2 text-sm text-muted-foreground">' . e($v[1]) . '</p></article>', $values));
+    $content = page_header('About us', "{$s['legalName']}: your flow-control partner for process industries", "Founded in {$s['foundedYear']} and headquartered in {$s['city']}, we are an established supplier and authorised channel partner for industrial valves and pipe & tubing fittings — and an industrial valve automation house.", 'About Us')
         . section('<div class="grid gap-10 lg:grid-cols-2 lg:gap-16"><div class="space-y-4 text-muted-foreground"><h2 class="text-2xl text-foreground sm:text-3xl">Who we are</h2>'
             . '<p>Our team combines product knowledge across leading valve and fitting brands with hands-on automation experience. We help EPC contractors, plant maintenance teams and OEM skid builders choose, automate and maintain the valves that keep their processes running safely.</p>'
             . '<p>From a single replacement valve to complete project packages with actuators, accessories and documentation, we take ownership of the supply from enquiry to commissioning support.</p></div>'
@@ -56,13 +56,13 @@ function page_industries(): void
         ['Water & effluent treatment', 'Butterfly, knife-gate and non-return valves for raw water, sludge and effluent handling, including actuated packages.'],
         ['Food, beverage & OEM skids', 'Compact automated assemblies and instrumentation fittings for packaged plants, skids and machine builders.'],
     ];
-    $cards = implode('', array_map(fn($i) => '<article class="rounded-md border border-border bg-card p-6 shadow-panel"><h2 class="text-lg">' . e($i[0]) . '</h2><p class="mt-3 text-sm leading-relaxed text-muted-foreground">' . e($i[1]) . '</p></article>', $industries));
+    $cards = implode('', array_map(fn($i) => '<article class="card-modern p-6"><h2 class="text-lg">' . e($i[0]) . '</h2><p class="mt-3 text-sm leading-relaxed text-muted-foreground">' . e($i[1]) . '</p></article>', $industries));
     $content = page_header('Industries', 'Flow control for demanding process environments', 'From hydrocarbon service to clean utilities, we match valve construction, trim and automation to the real operating conditions of your plant.', 'Industries')
         . section('<div class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">' . $cards . '</div>')
         . '<section class="relative isolate"><img src="' . url('/images/industries.jpg') . '" alt="Refinery pipelines and valves at dusk" width="1200" height="800" loading="lazy" class="absolute inset-0 h-full w-full object-cover"><div class="absolute inset-0 hero-overlay"></div>'
         . '<div class="relative mx-auto max-w-7xl px-4 py-20 sm:px-6"><h2 class="max-w-2xl text-2xl text-steel-foreground sm:text-3xl">Project supplies, plant maintenance and breakdown support</h2>'
         . '<p class="mt-4 max-w-2xl text-steel-foreground/80">Whether it is a scheduled shutdown list or an urgent line-stop replacement, our team in ' . e($s['city']) . ' works to your delivery window.</p>'
-        . '<a href="' . url('/contact') . '" class="mt-8 inline-block rounded-sm bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">Discuss your requirement</a></div></section>';
+        . '<a href="' . url('/contact') . '" class="mt-8 inline-flex h-12 items-center rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground shadow-glow transition-all hover:-translate-y-0.5 hover:bg-primary/90">Discuss your requirement</a></div></section>';
     render_layout($head, $content);
 }
 
@@ -84,9 +84,9 @@ function page_valve_automation(): void
     ];
     $accessories = ['Pneumatic rack & pinion actuators', 'Scotch yoke actuators for large torque', 'Electric multi-turn & quarter-turn actuators', 'Solenoid valves (3/2 and 5/2, Ex-proof options)', 'Limit switch boxes & proximity sensors', 'Smart positioners (4–20 mA, HART)', 'Air filter regulators & lock-up valves', 'Manual gear override & handwheels'];
     $stepsHtml = implode('', array_map(fn($x) => '<li class="flex gap-4"><span class="font-display text-sm font-bold text-primary">' . $x[0] . '</span><span><span class="block font-display text-base font-semibold">' . e($x[1]) . '</span><span class="mt-1 block text-sm text-muted-foreground">' . e($x[2]) . '</span></span></li>', $steps));
-    $accHtml = implode('', array_map(fn($a) => '<li class="rounded-sm border border-border bg-card px-4 py-3 text-sm font-medium">' . e($a) . '</li>', $accessories));
+    $accHtml = implode('', array_map(fn($a) => '<li class="rounded-2xl border border-border bg-card px-5 py-4 text-sm font-medium shadow-panel">' . e($a) . '</li>', $accessories));
     $content = page_header('Valve automation house', 'Automated valve packages, sized and tested in-house', 'We convert manual valves into reliable automated assemblies — correctly sized actuators, the right accessories, and functional testing before dispatch.', 'Valve Automation')
-        . section('<div class="grid items-start gap-10 lg:grid-cols-2 lg:gap-14"><img src="' . url('/images/valve-automation.jpg') . '" alt="Pneumatic actuator mounted on a stainless steel butterfly valve" width="1200" height="912" loading="lazy" class="rounded-md border border-border object-cover shadow-panel"><div><div class="h-1 w-16 section-rule rounded-full"></div><h2 class="mt-5 text-2xl sm:text-3xl">How a package comes together</h2><ol class="mt-8 space-y-6">' . $stepsHtml . '</ol></div></div>')
+        . section('<div class="grid items-start gap-10 lg:grid-cols-2 lg:gap-14"><img src="' . url('/images/valve-automation.jpg') . '" alt="Pneumatic actuator mounted on a stainless steel butterfly valve" width="1200" height="912" loading="lazy" class="rounded-3xl border border-border object-cover shadow-lift"><div><div class="h-1 w-16 section-rule rounded-full"></div><h2 class="mt-5 text-2xl sm:text-3xl">How a package comes together</h2><ol class="mt-8 space-y-6">' . $stepsHtml . '</ol></div></div>')
         . '<section class="bg-muted/60"><div class="mx-auto max-w-7xl px-4 py-16 sm:px-6"><h2 class="text-2xl sm:text-3xl">Actuators and accessories</h2><ul class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">' . $accHtml . '</ul></div></section>'
         . section('<div class="grid gap-10 lg:grid-cols-2 lg:gap-16"><div><h2 class="text-2xl sm:text-3xl">Retrofit an existing valve</h2><p class="mt-4 text-muted-foreground">Already have manual valves in the line? Share the make, size, class and operating conditions and we will propose an automation package with mounting hardware, control accessories and ' . e($s['city']) . '-based support.</p><p class="mt-4 text-muted-foreground">We also handle actuator overhaul, seal replacement and spares for installed assemblies.</p></div>' . lead_form('valve-automation') . '</div>');
     render_layout($head, $content);
@@ -99,7 +99,7 @@ function page_service(string $slug): void
     $head = page_head("{$sv['title']} | {$s['name']}", $sv['summary'], '/' . $slug, $sv['name'], $sv['image']);
     $points = implode('', array_map(fn($p) => '<li class="flex gap-2 text-sm">' . icon('circle-check', 'h-4 w-4 text-success') . e($p) . '</li>', $sv['points']));
     $content = page_header('Engineering services', $sv['name'], $sv['summary'], $sv['name'])
-        . section('<div class="grid gap-12 lg:grid-cols-2"><div>' . img_tag($sv['image'], $sv['alt'], 'aspect-[4/3] w-full rounded-md object-cover shadow-panel', false) . '<ul class="mt-7 grid gap-3 sm:grid-cols-2">' . $points . '</ul></div>' . lead_form($sv['slug']) . '</div>');
+        . section('<div class="grid gap-12 lg:grid-cols-2"><div>' . img_tag($sv['image'], $sv['alt'], 'aspect-[4/3] w-full rounded-3xl object-cover shadow-lift', false) . '<ul class="mt-7 grid gap-3 sm:grid-cols-2">' . $points . '</ul></div>' . lead_form($sv['slug']) . '</div>');
     render_layout($head, $content);
 }
 
@@ -114,16 +114,16 @@ function page_products_index(): void
         'Products'
     );
     $materials = ['Carbon steel (A105, WCB, LF2)', 'Stainless steel (SS304, SS316, SS316L, CF8M)', 'Duplex & super duplex', 'Alloy 20, Monel, Hastelloy, Inconel', 'Cast iron & ductile iron', 'PTFE / PFA lined'];
-    $groups = implode('', array_map(fn($g) => '<article class="rounded-md border border-border bg-card p-6 shadow-panel">'
+    $groups = implode('', array_map(fn($g) => '<article class="card-modern p-6">'
         . img_tag($g['image_url'] ?? null, $g['name'], 'aspect-[4/3] w-full object-contain p-3')
         . '<h2 class="mt-4 text-lg">' . e($g['name']) . '</h2>' . (!empty($g['short_description']) ? '<p class="mt-2 text-sm text-muted-foreground">' . e($g['short_description']) . '</p>' : '')
         . '<a href="' . url('/products/' . rawurlencode($g['slug'])) . '" class="mt-4 inline-block text-sm font-semibold text-primary">Explore ' . e($g['name']) . ' →</a></article>', $cat['categories']));
     $services = implode('', array_map(fn($sv) => '<a href="' . url('/' . $sv['slug']) . '" class="group relative isolate min-h-64 overflow-hidden rounded-md">' . img_tag($sv['image'], $sv['alt'], 'absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105') . '<div class="absolute inset-0 hero-overlay"></div><div class="relative p-7 text-steel-foreground"><h3 class="text-xl">' . e($sv['name']) . '</h3><p class="mt-2 max-w-md text-sm text-steel-foreground/80">' . e($sv['summary']) . '</p></div></a>', array_values(services())));
-    $mats = implode('', array_map(fn($m) => '<li class="rounded-sm border border-border bg-card px-4 py-3 text-sm font-medium">' . e($m) . '</li>', $materials));
+    $mats = implode('', array_map(fn($m) => '<li class="rounded-2xl border border-border bg-card px-5 py-4 text-sm font-medium shadow-panel">' . e($m) . '</li>', $materials));
     $content = page_header('Product range', 'Industrial valves, fittings and flow-control components', 'A comprehensive, brand-warranted portfolio for process plants — selected against your media, pressure class, temperature and end connection, and supplied with full test documentation.', 'Products')
         . section('<div class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">' . $groups . '</div>')
         . '<section class="bg-muted/60"><div class="mx-auto max-w-7xl px-4 py-16 sm:px-6"><h2 class="text-2xl sm:text-3xl">Engineering services</h2><div class="mt-8 grid gap-5 md:grid-cols-2">' . $services . '</div></div></section>'
         . '<section class="bg-muted/60"><div class="mx-auto max-w-7xl px-4 py-16 sm:px-6"><h2 class="text-2xl sm:text-3xl">Materials and specifications</h2><p class="mt-4 max-w-2xl text-muted-foreground">Sizes from ½ inch to large bore, classes from 150# to 2500#, with flanged, butt-weld, socket-weld, threaded and wafer end connections.</p><ul class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">' . $mats . '</ul></div></section>'
-        . section('<h2 class="text-2xl sm:text-3xl">Need a specific item?</h2><p class="mt-3 max-w-2xl text-muted-foreground">Send your BOM or datasheet and we will confirm availability, lead time and price.</p><div class="mt-8">' . contact_strip('products') . '</div><a href="' . url('/contact') . '" class="mt-8 inline-block rounded-sm bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">Request a quotation</a>');
+        . section('<h2 class="text-2xl sm:text-3xl">Need a specific item?</h2><p class="mt-3 max-w-2xl text-muted-foreground">Send your BOM or datasheet and we will confirm availability, lead time and price.</p><div class="mt-8">' . contact_strip('products') . '</div><a href="' . url('/contact') . '" class="mt-8 inline-flex h-12 items-center rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground shadow-glow transition-all hover:-translate-y-0.5 hover:bg-primary/90">Request a quotation</a>');
     render_layout($head, $content);
 }

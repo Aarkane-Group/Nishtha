@@ -148,16 +148,20 @@ function breadcrumb_schema(array $crumbs): array
     ];
 }
 
-/** Visible breadcrumb trail from [[name, path|null], ...]; the last item is the current page. */
-function breadcrumb_nav(array $crumbs, string $wrapClass = 'border-b border-border bg-muted/50'): string
+/** Visible breadcrumb trail from [[name, path|null], ...]; the last item is the current page. $style: 'light' bar or 'dark' (inside a steel header). */
+function breadcrumb_nav(array $crumbs, string $style = 'light'): string
 {
+    $dark = $style === 'dark';
     $parts = [];
     $last = count($crumbs) - 1;
     foreach ($crumbs as $i => [$name, $path]) {
-        $parts[] = $i === $last || !$path ? '<span' . ($i === $last ? ' aria-current="page"' : '') . '>' . e($name) . '</span>' : '<a href="' . e(url($path)) . '" class="hover:text-primary">' . e($name) . '</a>';
+        $parts[] = $i === $last || !$path
+            ? '<span' . ($i === $last ? ' aria-current="page" class="' . ($dark ? 'text-steel-foreground' : 'text-foreground') . ' font-medium"' : '') . '>' . e($name) . '</span>'
+            : '<a href="' . e(url($path)) . '" class="transition-colors ' . ($dark ? 'hover:text-steel-foreground' : 'hover:text-primary') . '">' . e($name) . '</a>';
     }
-    return '<div class="' . $wrapClass . '"><nav aria-label="Breadcrumb" class="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 py-4 text-xs text-muted-foreground sm:px-6">'
-        . implode(breadcrumb_chevron(), $parts) . '</nav></div>';
+    $nav = '<nav aria-label="Breadcrumb" class="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 text-xs sm:px-6 ' . ($dark ? 'pt-8 text-steel-foreground/60' : 'py-4 text-muted-foreground') . '">'
+        . implode(breadcrumb_chevron(), $parts) . '</nav>';
+    return $dark ? $nav : '<div class="border-b border-border bg-muted/40">' . $nav . '</div>';
 }
 
 function safe_href(string $href): string

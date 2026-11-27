@@ -127,7 +127,7 @@ function page_services(): void
     $blocks = '';
     foreach ($list as $i => $sv) {
         $scope = implode('', array_map(fn($p) => '<li class="flex gap-3 border-b border-border py-3 text-sm">' . icon('check', 'size-5 shrink-0 text-primary') . '<span>' . e($p) . '</span></li>', $sv['scope']));
-        $img = '<div class="' . ($i % 2 ? 'lg:order-2' : '') . '">' . img_tag($sv['image'], $sv['alt'], 'aspect-[4/3] w-full rounded-md border border-border object-cover shadow-panel', $i > 0) . '</div>';
+        $img = '<div class="' . ($i % 2 ? 'lg:order-2' : '') . '">' . img_tag($sv['image'], $sv['alt'], 'aspect-[4/3] w-full rounded-3xl border border-border object-cover shadow-lift', $i > 0) . '</div>';
         $text = '<div><p class="font-display text-sm font-bold text-primary">' . $sv['no'] . '</p><h2 class="mt-2 text-2xl sm:text-3xl">' . e($sv['name']) . '</h2>'
             . '<p class="mt-4 leading-relaxed text-muted-foreground">' . e($sv['intro']) . '</p>'
             . '<h3 class="mt-7 text-base">Scope of work</h3><ul class="mt-2">' . $scope . '</ul>'
@@ -141,7 +141,7 @@ function page_services(): void
         ['03', 'Execution & inspection', 'Assembly, modification, testing or coating is carried out with stage inspection and full traceability.'],
         ['04', 'Documentation & dispatch', 'Final inspection, certificates and reports, then packing and delivery coordinated to your site.'],
     ];
-    $stepsHtml = implode('', array_map(fn($x) => '<li class="rounded-md border border-border bg-card p-6 shadow-panel"><span class="font-display text-sm font-bold text-primary">' . $x[0] . '</span><h3 class="mt-3 text-lg">' . e($x[1]) . '</h3><p class="mt-2 text-sm leading-relaxed text-muted-foreground">' . e($x[2]) . '</p></li>', $steps));
+    $stepsHtml = implode('', array_map(fn($x) => '<li class="card-modern p-6"><span class="font-display text-sm font-bold text-primary">' . $x[0] . '</span><h3 class="mt-3 text-lg">' . e($x[1]) . '</h3><p class="mt-2 text-sm leading-relaxed text-muted-foreground">' . e($x[2]) . '</p></li>', $steps));
 
     $why = [
         ['shield-check', 'One accountable partner', 'Valves, automation, testing and coating from a single team, so nothing falls between suppliers.'],
@@ -149,7 +149,7 @@ function page_services(): void
         ['package-check', 'Documented and traceable', 'Certificates, test reports and inspection records for every valve and package.'],
         ['wrench', 'Responsive engineering team', 'Quick quotations, fast-track handling and practical support through commissioning.'],
     ];
-    $whyHtml = implode('', array_map(fn($w) => '<article class="rounded-md border border-border bg-card p-6 shadow-panel">' . icon($w[0], 'h-6 w-6 text-primary') . '<h3 class="mt-4 text-lg">' . e($w[1]) . '</h3><p class="mt-2 text-sm leading-relaxed text-muted-foreground">' . e($w[2]) . '</p></article>', $why));
+    $whyHtml = implode('', array_map(fn($w) => '<article class="card-modern p-6">' . icon($w[0], 'h-6 w-6 text-primary') . '<h3 class="mt-4 text-lg">' . e($w[1]) . '</h3><p class="mt-2 text-sm leading-relaxed text-muted-foreground">' . e($w[2]) . '</p></article>', $why));
 
     $related = [
         ['/valve-automation', 'Valve automation house', 'Actuator sizing, accessories and in-house assembly and testing of automated valve packages.'],
@@ -157,7 +157,7 @@ function page_services(): void
         ['/insulation-services', 'Insulation services', 'Hot, cold and cryogenic insulation for pipelines, valves, tanks and equipment.'],
         ['/products', 'Product range', 'Ball, gate, globe, check, butterfly, plug and API 6D valves with fittings and manifolds.'],
     ];
-    $relHtml = implode('', array_map(fn($r) => '<a href="' . url($r[0]) . '" class="group rounded-md border border-border bg-card p-6 shadow-panel transition-shadow hover:shadow-lift"><h3 class="text-lg group-hover:text-primary">' . e($r[1]) . '</h3><p class="mt-2 text-sm text-muted-foreground">' . e($r[2]) . '</p><span class="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">Learn more ' . icon('arrow-right') . '</span></a>', $related));
+    $relHtml = implode('', array_map(fn($r) => '<a href="' . url($r[0]) . '" class="group card-modern p-6"><h3 class="text-lg group-hover:text-primary">' . e($r[1]) . '</h3><p class="mt-2 text-sm text-muted-foreground">' . e($r[2]) . '</p><span class="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">Learn more ' . icon('arrow-right') . '</span></a>', $related));
 
     $content = page_header('Services', 'Value-added valve services, from automation to dispatch', 'Alongside valve and fitting supply, we automate, test, modify and protect your valves so they arrive on site ready to install, fully documented and compliant with your project specification.', 'Services')
         . section('<div class="grid gap-10 lg:grid-cols-[1fr_0.9fr] lg:gap-16"><div class="space-y-4 text-muted-foreground"><div class="h-1 w-16 section-rule rounded-full"></div>'
