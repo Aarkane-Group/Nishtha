@@ -5,8 +5,8 @@ $s = site();
 $web = get_website_content();
 $home = $web['home'] ?? [];
 $cat = get_catalogue();
-$title = "Industrial Valve Supplier in Vadodara | {$s['name']}";
-$description = 'Authorised channel partner for industrial valves, fittings and valve automation in Vadodara. Ball, gate, globe, check & butterfly valves supplied across India.';
+$title = "Industrial Valve Supplier & Exporter | {$s['name']}";
+$description = 'Authorised channel partner for industrial valves, fittings and valve automation. Ball, gate, globe, check & butterfly valves supplied to projects worldwide.';
 
 $defaults = [
     ['image' => '/images/12.jpg', 'eyebrow' => 'Valves · Fittings · Automation', 'title' => 'Industrial flow control, engineered around your process', 'text' => 'Reliable valve selection, project supply and documentation for demanding process industries.'],

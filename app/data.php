@@ -118,13 +118,13 @@ function services(): array
             'slug' => 'fire-fighting-services', 'name' => 'Fire Fighting Services', 'image' => '/images/8-e1718791125460.jpg',
             'summary' => 'Design, supply, installation and maintenance of fire fighting systems — hydrant, sprinkler, deluge and foam systems with the right valves and fittings.',
             'points' => ['Fire hydrant & sprinkler systems', 'Deluge and foam systems', 'Fire-rated valves, landing valves and fittings', 'Annual maintenance contracts and testing'],
-            'title' => 'Fire Fighting Services in Vadodara', 'alt' => 'Industrial fire fighting system installation',
+            'title' => 'Fire Fighting Services: Hydrant & Sprinkler', 'alt' => 'Industrial fire fighting system installation',
         ],
         'insulation-services' => [
             'slug' => 'insulation-services', 'name' => 'Insulation Services', 'image' => '/images/Nishtha-Engg-12-scaled.jpg',
             'summary' => 'Hot and cold insulation for pipelines, valves, tanks and equipment to save energy, protect personnel and control process temperatures.',
             'points' => ['Hot insulation for steam and process lines', 'Cold & cryogenic insulation', 'Removable valve insulation jackets', 'Aluminium / SS cladding'],
-            'title' => 'Industrial Insulation Services in Vadodara', 'alt' => 'Industrial piping insulation work',
+            'title' => 'Industrial Insulation Services: Hot & Cold', 'alt' => 'Industrial piping insulation work',
         ],
     ];
 }

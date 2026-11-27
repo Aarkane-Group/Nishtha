@@ -19,10 +19,10 @@ function catalogue_head(?array $d, string $path): array
         return ['title' => 'Product unavailable | Nishtha Global', 'robots' => 'noindex', 'og' => [], 'jsonld' => []];
     }
     $rec = $d['variant'] ?? $d['type'] ?? $d['category'];
-    $title = $rec['meta_title'] ?: seo_fit(["{$rec['name']} Supplier in India | {$s['name']}", "{$rec['name']} | {$s['name']}", $rec['name']], 60);
+    $title = $rec['meta_title'] ?: seo_fit(["{$rec['name']} Supplier & Exporter | {$s['name']}", "{$rec['name']} Supplier | {$s['name']}", "{$rec['name']} | {$s['name']}", $rec['name']], 60);
     $desc = $rec['meta_description'] ?: ($rec['short_description']
-        ? seo_fit([$rec['short_description'] . ' Supplied by Nishtha Engineering Services, Vadodara. Request a quote.', $rec['short_description'] . ' Request a quote from Nishtha Global, Vadodara.', $rec['short_description']], 160)
-        : 'Explore ' . strtolower($rec['name']) . ' from Nishtha Engineering Services, Vadodara. Request product information, availability and a quotation.');
+        ? seo_fit([$rec['short_description'] . ' Supplied to projects worldwide by Nishtha Engineering Services. Request a quote.', $rec['short_description'] . ' Supplied worldwide. Request a quote.', $rec['short_description']], 160)
+        : 'Explore ' . strtolower($rec['name']) . ' from Nishtha Engineering Services, supplied to projects worldwide. Request product information, availability and a quotation.');
     $canonical = $rec['canonical_url'] ?: $s['url'] . $path;
     $og = [
         'og:title' => $rec['og_title'] ?: $title, 'og:description' => $rec['og_description'] ?: $desc, 'og:type' => 'website',
@@ -55,7 +55,7 @@ function catalogue_head(?array $d, string $path): array
             'seller' => ['@id' => $s['url'] . '/#organization'],
         ]);
     } else {
-        $main += ['@id' => $canonical . '#webpage', 'isPartOf' => ['@id' => $s['url'] . '/#website'], 'inLanguage' => 'en-IN', 'about' => ['@id' => $s['url'] . '/#organization']];
+        $main += ['@id' => $canonical . '#webpage', 'isPartOf' => ['@id' => $s['url'] . '/#website'], 'inLanguage' => 'en', 'about' => ['@id' => $s['url'] . '/#organization']];
         if ($absImage) {
             $main['primaryImageOfPage'] = ['@type' => 'ImageObject', 'url' => $absImage];
         }

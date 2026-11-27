@@ -206,8 +206,8 @@ function site_schema(): array
         'foundingDate' => (string) $s['foundedYear'], 'email' => $s['email'], 'telephone' => $s['phone'],
         'address' => array_filter(['@type' => 'PostalAddress', 'streetAddress' => $seo['street_address'] ?? null, 'addressLocality' => $s['city'],
             'addressRegion' => $s['state'], 'postalCode' => $seo['postal_code'] ?? null, 'addressCountry' => 'IN']),
-        'areaServed' => $seo['area_served'] ?? 'India',
-        'contactPoint' => [['@type' => 'ContactPoint', 'telephone' => $s['phone'], 'email' => $s['email'], 'contactType' => 'sales', 'areaServed' => 'IN', 'availableLanguage' => ['English', 'Hindi', 'Gujarati']]],
+        'areaServed' => $seo['area_served'] ?? 'Worldwide',
+        'contactPoint' => [['@type' => 'ContactPoint', 'telephone' => $s['phone'], 'email' => $s['email'], 'contactType' => 'sales', 'availableLanguage' => ['English', 'Hindi', 'Gujarati']]],
     ];
     if (!empty($seo['geo']['lat']) && !empty($seo['geo']['lng'])) {
         $org['geo'] = ['@type' => 'GeoCoordinates', 'latitude' => $seo['geo']['lat'], 'longitude' => $seo['geo']['lng']];
@@ -220,7 +220,7 @@ function site_schema(): array
         $org['sameAs'] = $sameAs;
     }
     $website = ['@context' => 'https://schema.org', '@type' => 'WebSite', '@id' => $base . '/#website', 'url' => $base . '/', 'name' => $s['name'],
-        'alternateName' => $s['legalName'], 'inLanguage' => 'en-IN', 'publisher' => ['@id' => $base . '/#organization']];
+        'alternateName' => $s['legalName'], 'inLanguage' => 'en', 'publisher' => ['@id' => $base . '/#organization']];
     return [$org, $website];
 }
 
@@ -238,7 +238,7 @@ function render_head(array $head): string
         $out .= '<meta name="keywords" content="' . e($head['keywords']) . '">';
     }
     $seo = cfg('seo', []);
-    $og = ['og:site_name' => $s['name'], 'og:locale' => 'en_IN', 'og:type' => 'website', 'twitter:card' => 'summary_large_image'] + ($head['og'] ?? []);
+    $og = ['og:site_name' => $s['name'], 'og:type' => 'website', 'twitter:card' => 'summary_large_image'] + ($head['og'] ?? []);
     $og['og:title'] ??= $title;
     $og['og:description'] ??= $desc;
     if (!empty($head['canonical'])) {

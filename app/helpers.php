@@ -318,7 +318,7 @@ function page_head(string $title, string $description, string $path, ?string $cr
         $og['twitter:image'] = $abs;
     }
     $page = ['@context' => 'https://schema.org', '@type' => 'WebPage', '@id' => $canonical . '#webpage', 'url' => $canonical, 'name' => $title,
-        'description' => $description, 'isPartOf' => ['@id' => site()['url'] . '/#website'], 'inLanguage' => 'en-IN'];
+        'description' => $description, 'isPartOf' => ['@id' => site()['url'] . '/#website'], 'inLanguage' => 'en'];
     if ($image && ($abs = abs_url($image))) {
         $page['primaryImageOfPage'] = ['@type' => 'ImageObject', 'url' => $abs];
     }

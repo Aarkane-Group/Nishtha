@@ -63,7 +63,7 @@ function page_blog_post(string $slug): void
                 'author' => $p['author_name'] ? ['@type' => 'Person', 'name' => $p['author_name']] : ['@type' => 'Organization', 'name' => $s['legalName'], 'url' => $s['url'] . '/'],
                 'publisher' => ['@type' => 'Organization', '@id' => $s['url'] . '/#organization', 'name' => $s['legalName'], 'logo' => ['@type' => 'ImageObject', 'url' => $logo]],
                 'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $canonical],
-                'inLanguage' => 'en-IN',
+                'inLanguage' => 'en',
             ]),
             breadcrumb_schema([['Home', '/'], ['Blog', '/blog'], [$p['title'], $canonical]]),
         ],

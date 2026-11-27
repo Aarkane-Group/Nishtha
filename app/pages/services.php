@@ -76,7 +76,7 @@ function value_added_services(): array
         [
             'id' => 'fast-track-shutdown-support', 'no' => '06', 'name' => 'Fast-Track & Shutdown Support',
             'image' => '/images/gallery1-1.png', 'alt' => 'Site engineer in safety gear supporting a plant maintenance shutdown',
-            'intro' => 'Shutdowns, turnarounds and line-stop breakdowns run on tight windows. Our Vadodara team prioritises urgent requirements and coordinates supply so your plant is back on line on schedule.',
+            'intro' => 'Shutdowns, turnarounds and line-stop breakdowns run on tight windows. Our team prioritises urgent requirements and coordinates supply so your plant is back on line on schedule.',
             'scope' => [
                 'Priority handling of urgent and breakdown requirements',
                 'Expediting and delivery coordination to site',
@@ -96,7 +96,7 @@ function services_faqs(): array
         ['Do you supply test certificates and documentation?', 'Yes. Valves and packages ship with test certificates, material test certificates (MTCs), inspection reports and, for automated valves, wiring and setting details, so they are ready for your quality and handover records.'],
         ['What surface preparation and coating standards do you follow?', 'Surface preparation is carried out to ISO 8501, 8502 and 8503 and SSPC / NACE grades, and coatings follow your project coating specification. Cleanliness, profile and dry film thickness are recorded for each job.'],
         ['Can you support an urgent shutdown or breakdown?', 'Yes. Urgent and shutdown requirements are prioritised, ready stock shortens lead times, and we coordinate delivery to your site. Sending your shutdown list early helps us plan.'],
-        ['Which industries do you serve?', 'Oil and gas, refineries, petrochemical and chemical plants, power and steam, water and effluent treatment, pharmaceuticals and OEM skid builders across India.'],
+        ['Which industries do you serve?', 'Oil and gas, refineries, petrochemical and chemical plants, power and steam, water and effluent treatment, pharmaceuticals and OEM skid builders worldwide.'],
     ];
 }
 
@@ -107,7 +107,7 @@ function page_services(): void
     $faqs = services_faqs();
     $head = page_head(
         "Valve Automation, Testing & Coating | {$s['name']}",
-        'Valve automation, pressure testing, PMI, modification, blasting, coating and shutdown support from Nishtha Engineering Services, Vadodara.',
+        'Valve automation, pressure testing, PMI, modification, blasting, coating and shutdown support for valve projects worldwide, from Nishtha Engineering Services.',
         '/services',
         'Services',
         '/images/valve-automation.jpg'
@@ -117,7 +117,7 @@ function page_services(): void
         '@context' => 'https://schema.org', '@type' => 'ItemList', 'name' => 'Value-added valve services',
         'itemListElement' => array_map(fn($sv, $i) => ['@type' => 'ListItem', 'position' => $i + 1, 'item' => [
             '@type' => 'Service', 'name' => $sv['name'], 'description' => $sv['intro'], 'url' => $s['url'] . '/services#' . $sv['id'],
-            'image' => abs_url($sv['image']), 'provider' => $org, 'areaServed' => ['@type' => 'Country', 'name' => 'India'],
+            'image' => abs_url($sv['image']), 'provider' => $org, 'areaServed' => 'Worldwide',
         ]], $list, array_keys($list)),
     ];
     $head['jsonld'][] = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]], $faqs)];
@@ -147,7 +147,7 @@ function page_services(): void
         ['shield-check', 'One accountable partner', 'Valves, automation, testing and coating from a single team, so nothing falls between suppliers.'],
         ['gauge', 'Built to your specification', 'Work follows your datasheets, ITP and coating specification, not a generic catalogue.'],
         ['package-check', 'Documented and traceable', 'Certificates, test reports and inspection records for every valve and package.'],
-        ['wrench', 'Responsive Vadodara team', 'Quick quotations, fast-track handling and practical support through commissioning.'],
+        ['wrench', 'Responsive engineering team', 'Quick quotations, fast-track handling and practical support through commissioning.'],
     ];
     $whyHtml = implode('', array_map(fn($w) => '<article class="rounded-md border border-border bg-card p-6 shadow-panel">' . icon($w[0], 'h-6 w-6 text-primary') . '<h3 class="mt-4 text-lg">' . e($w[1]) . '</h3><p class="mt-2 text-sm leading-relaxed text-muted-foreground">' . e($w[2]) . '</p></article>', $why));
 
@@ -163,7 +163,7 @@ function page_services(): void
         . section('<div class="grid gap-10 lg:grid-cols-[1fr_0.9fr] lg:gap-16"><div class="space-y-4 text-muted-foreground"><div class="h-1 w-16 section-rule rounded-full"></div>'
             . '<h2 class="text-2xl text-foreground sm:text-3xl">Ready-to-install valves for projects, maintenance and shutdowns</h2>'
             . '<p>A valve that arrives needing work on site costs time. ' . e($s['legalName']) . ' adds the integration, inspection, testing, modification and documentation your project needs before dispatch, so supplied equipment meets your specifications, site requirements and the applicable international standards.</p>'
-            . '<p>We support valves and flow-control systems for oil and gas, petrochemical, power, water and process industries across India, as part of complete, coordinated supply packages from our base in ' . e($s['city']) . ', ' . e($s['state']) . '.</p></div>'
+            . '<p>We support valves and flow-control systems for oil and gas, petrochemical, power, water and process industries worldwide, as part of complete, coordinated supply packages from our base in ' . e($s['city']) . ', ' . e($s['state']) . '.</p></div>'
             . '<div><h2 class="text-lg">Our services</h2><ul class="mt-4 flex flex-wrap gap-2">' . $chips . '</ul></div></div>')
         . $blocks
         . '<section class="surface-steel"><div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20"><p class="text-xs font-semibold uppercase tracking-[0.22em] text-highlight">How we work</p><h2 class="mt-4 max-w-2xl text-2xl text-steel-foreground sm:text-3xl">A controlled process from enquiry to dispatch</h2>'

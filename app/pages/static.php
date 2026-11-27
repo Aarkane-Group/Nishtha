@@ -6,7 +6,7 @@ function page_about(): void
     $s = site();
     $head = page_head(
         "About {$s['name']} | Valve Supplier & Automation Partner",
-        "{$s['legalName']} is a {$s['city']}-based authorised channel partner for industrial valves, fittings and valve automation, serving India since {$s['foundedYear']}.",
+        "{$s['legalName']} is an authorised channel partner for industrial valves, fittings and valve automation, supplying plants worldwide since {$s['foundedYear']}.",
         '/about',
         'About Us'
     );
@@ -28,8 +28,8 @@ function page_contact(): void
 {
     $s = site();
     $head = page_head(
-        "Contact & Request a Quote | {$s['name']}, {$s['city']}",
-        "Request a quotation for industrial valves, fittings or valve automation. Call, WhatsApp or email {$s['legalName']} in {$s['city']}, {$s['state']}.",
+        "Contact & Request a Quote | {$s['name']}",
+        "Request a quotation for industrial valves, fittings or valve automation, delivered worldwide. Call, WhatsApp or email {$s['legalName']}.",
         '/contact',
         'Contact'
     );
@@ -70,7 +70,7 @@ function page_valve_automation(): void
 {
     $s = site();
     $head = page_head(
-        "Valve Automation & Actuators in Vadodara | {$s['name']}",
+        "Valve Automation & Actuator Packages | {$s['name']}",
         'Valve automation house: actuator sizing, mounting and testing with pneumatic and electric actuators, solenoid valves, limit switches and positioners.',
         '/valve-automation',
         'Valve Automation',

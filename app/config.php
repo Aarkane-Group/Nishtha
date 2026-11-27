@@ -7,7 +7,7 @@ return [
     'site' => [
         'name'         => 'Nishtha Global',
         'legalName'    => 'Nishtha Engineering Services',
-        'tagline'      => 'Industrial Valves Supplier in Vadodara',
+        'tagline'      => 'Industrial Valves Supplier & Exporter',
         'logo'         => '/images/Logo-Small.png',
         'description'  => 'Nishtha Engineering Services is a one-stop solution for industrial valves — ball, butterfly, plug, gate, globe, check, API 6D, severe service and steam engineering products for Oil & Gas, Petrochemical, Process, Steel and Power industries.',
         'foundedYear'  => 2022,
@@ -49,7 +49,7 @@ return [
         'geo'              => null,   // e.g. ['lat' => 22.3352, 'lng' => 73.1717]
         'opening_hours'    => [],     // e.g. ['Mo-Fr 09:30-18:30', 'Sa 09:30-14:00']
         'same_as'          => [],     // social / directory profile URLs, e.g. LinkedIn, IndiaMART, Google Business Profile
-        'area_served'      => 'India',
+        'area_served'      => 'Worldwide',
     ],
 
     // Enquiries are saved in the `leads` table. Set a recipient to also email each one
