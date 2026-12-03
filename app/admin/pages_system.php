@@ -241,6 +241,7 @@ function admin_dispatch(array $seg): void
         $sub === 'products' => admin_page_products(),
         $sub === 'blog' => admin_page_blog(),
         $sub === 'seo' => admin_page_seo(),
+        $sub === 'seo-overview' => admin_page_seo_overview(),
         $sub === 'integrations' => admin_page_integrations(),
         $sub === 's' && in_array($section, ['mega-menu', 'navigation'], true) => admin_page_menu(),
         $sub === 's' && $section === 'media' => admin_page_media(),

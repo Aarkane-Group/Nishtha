@@ -315,10 +315,14 @@ function render_head(array $head): string
 
 function render_layout(array $head, string $content, ?int $status = null): void
 {
+    $base = $head;
+    $head = apply_seo($head, get_page_seo(request_path()));
+    if (seo_capturing()) {
+        throw new SeoCapture(['head' => $head, 'base' => $base, 'status' => $status ?? 200]);
+    }
     if ($status) {
         http_response_code($status);
     }
-    $head = apply_seo($head, get_page_seo(request_path()));
     $settings = get_public_settings();
     $js = [
         'base' => base_path(),

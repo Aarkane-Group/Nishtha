@@ -45,8 +45,28 @@ function request_path(): string
     return $path;
 }
 
+/**
+ * Thrown instead of sending output while the admin SEO overview renders a page in capture mode
+ * (see seo_capture_page()). $data holds the final head, the head before admin overrides, or a redirect.
+ */
+final class SeoCapture extends RuntimeException
+{
+    public function __construct(public readonly array $data)
+    {
+        parent::__construct('seo-capture');
+    }
+}
+
+function seo_capturing(): bool
+{
+    return !empty($GLOBALS['__seo_capture']);
+}
+
 function redirect(string $to, int $status = 301): never
 {
+    if (seo_capturing()) {
+        throw new SeoCapture(['redirect' => $to, 'status' => $status]);
+    }
     header('Location: ' . (preg_match('#^https?://#i', $to) ? $to : url($to)), true, $status);
     exit;
 }

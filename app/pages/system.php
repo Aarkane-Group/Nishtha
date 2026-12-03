@@ -112,15 +112,10 @@ function handle_enquiry(): void
     json_out(['ok' => true]);
 }
 
-function handle_sitemap(): void
+/** Every indexable public page: path => [lastmod, [[image path, caption], ...]]. Used by the sitemap and the admin SEO overview. */
+function sitemap_entries(): array
 {
     $s = site();
-    $origin = $s['url'];
-    $overrides = [];
-    foreach (db_get('page_seo?select=path,noindex&limit=1000') as $r) {
-        $overrides[$r['path']] = !empty($r['noindex']);
-    }
-    // path => [lastmod, [[image path, caption], ...]]
     $entries = [];
     $static = [
         '/' => ['/images/12.jpg', '/images/5.jpg', '/images/Nishtha-Engg-12-scaled.jpg'],
@@ -163,6 +158,17 @@ function handle_sitemap(): void
             $entries['/blog/' . $p['slug']] = [$p['updated_at'] ?? null, !empty($p['cover_image']) ? [[$p['cover_image'], $p['title']]] : []];
         }
     }
+    return $entries;
+}
+
+function handle_sitemap(): void
+{
+    $origin = site()['url'];
+    $overrides = [];
+    foreach (db_get('page_seo?select=path,noindex&limit=1000') as $r) {
+        $overrides[$r['path']] = !empty($r['noindex']);
+    }
+    $entries = sitemap_entries();
     header('Content-Type: application/xml; charset=utf-8');
     echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
     foreach ($entries as $path => [$lastmod, $imgs]) {
