@@ -296,9 +296,28 @@ CREATE TABLE IF NOT EXISTS leads (
   utm_campaign VARCHAR(500) NULL,
   ip VARCHAR(64) NULL,
   status VARCHAR(30) NOT NULL DEFAULT 'new',
+  viewed_at DATETIME NULL,
+  status_changed_at DATETIME NULL,
+  follow_up_at DATE NULL,
+  deal_value DECIMAL(14,2) NULL,
+  deal_currency CHAR(3) NULL,
+  lost_reason VARCHAR(255) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_leads_created (created_at),
-  KEY idx_leads_phone (phone)
+  KEY idx_leads_phone (phone),
+  KEY idx_leads_status (status)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS lead_activity (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  lead_id CHAR(36) NOT NULL,
+  kind VARCHAR(20) NOT NULL,
+  status_from VARCHAR(30) NULL,
+  status_to VARCHAR(30) NULL,
+  note TEXT NULL,
+  author VARCHAR(255) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_lead_activity_lead (lead_id, created_at)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS tracked_events (

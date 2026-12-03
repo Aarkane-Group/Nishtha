@@ -72,15 +72,15 @@ function admin_page_dashboard(): void
         . a_stat('Published products', dbu_count('product_types', 'published=eq.true'), 'package', 'primary', '/admin/products')
         . a_stat('Product categories', dbu_count('product_categories', 'published=eq.true'), 'folder', 'steel', '/admin/products?view=categories')
         . a_stat('New enquiries', dbu_count('leads', 'status=eq.new'), 'inbox', 'warn', '/admin/enquiries?status=new')
-        . a_stat('Published blog posts', dbu_count('blog_posts', 'published=eq.true'), 'file-text', 'success', '/admin/blog')
+        . a_stat('Converted · 30 days', count(array_filter(dbu_get('leads?select=status_changed_at&status=eq.converted&limit=5000'), fn($l) => $l['status_changed_at'] && strtotime($l['status_changed_at']) >= time() - 30 * 86400)), 'circle-check', 'success', '/admin/leads?tab=converted&range=30')
         . '</div>';
     $clicks = '<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">'
         . a_stat('Call clicks · 30 days', $n('call_click'), 'phone', 'primary')
         . a_stat('WhatsApp clicks · 30 days', $n('whatsapp_click'), 'message-circle', 'success')
         . a_stat('Email clicks · 30 days', $n('email_click'), 'mail', 'warn')
-        . a_stat('Awaiting follow-up', dbu_count('leads', 'status=eq.contacted'), 'clock', 'steel', '/admin/enquiries?status=contacted')
+        . a_stat('Follow-ups due', count(array_filter(dbu_get('leads?select=status,follow_up_at&follow_up_at=lte.' . date('Y-m-d') . '&limit=5000'), fn($l) => in_array($l['status'], LEAD_OPEN, true))), 'calendar', 'steel', '/admin/leads?tab=followups')
         . '</div>';
-    $leads = dbu_get('leads?select=id,name,company,product_interest,created_at,status&order=created_at.desc&limit=6');
+    $leads = dbu_get('leads?select=id,name,company,product_interest,created_at,status&status=neq.spam&order=created_at.desc&limit=6');
     $posts = dbu_get('blog_posts?select=id,title,published_at&published=eq.true&order=published_at.desc&limit=5');
     $drafts = dbu_get('blog_posts?select=id,title,updated_at&published=eq.false&order=updated_at.desc&limit=5');
     $li = '';
@@ -96,7 +96,7 @@ function admin_page_dashboard(): void
         return '<ul class="space-y-1">' . implode('', array_map(fn($r) => '<li><a href="' . url('/admin/blog?edit=' . $r['id']) . '" class="flex items-center gap-3 rounded-xl px-2 py-2 text-sm transition-colors hover:bg-muted/60">' . icon($ic, 'size-4 shrink-0 text-muted-foreground') . '<span class="truncate">' . e($r['title']) . '</span></a></li>', $rows)) . '</ul>';
     };
     $actions = '';
-    foreach ([['Write a blog post', '/admin/blog?new=1', 'file-text'], ['Add a product', '/admin/products?new=type', 'package'], ['Upload media', '/admin/s/media', 'upload'], ['View enquiries', '/admin/enquiries', 'inbox'], ['Edit SEO', '/admin/seo', 'search'], ['Homepage content', '/admin/s/homepage', 'house']] as [$l, $to, $ic]) {
+    foreach ([['Write a blog post', '/admin/blog?new=1', 'file-text'], ['Add a product', '/admin/products?new=type', 'package'], ['Upload media', '/admin/s/media', 'upload'], ['Leads & conversions', '/admin/leads', 'trending-up'], ['Edit SEO', '/admin/seo', 'search'], ['Homepage content', '/admin/s/homepage', 'house']] as [$l, $to, $ic]) {
         $actions .= '<a href="' . url($to) . '" class="group flex items-center gap-3 rounded-xl border border-border p-3 text-sm font-semibold transition-colors hover:border-primary/40 hover:bg-primary/5"><span class="inline-flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">' . icon($ic, 'size-4') . '</span>' . e($l) . '</a>';
     }
     $ext = '';
@@ -114,96 +114,6 @@ function admin_page_dashboard(): void
         . a_card('Traffic & recordings', '<div class="grid gap-2">' . $ext . '</div>', '', 'trending-up') . '</div></div>';
     admin_render('Dashboard', $body);
 }
-
-/** Coloured status pill for an enquiry. */
-function lead_badge(string $status): string
-{
-    return a_badge(ucfirst($status), ['new' => 'primary', 'contacted' => 'warn', 'won' => 'success', 'lost' => 'muted'][$status] ?? 'muted');
-}
-
-
-function admin_page_enquiries(): void
-{
-    $statuses = ['new', 'contacted', 'won', 'lost'];
-    $quote = ($_GET['type'] ?? '') === 'quote';
-    $base = '/admin/enquiries' . ($quote ? '?type=quote' : '');
-    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-        csrf_check();
-        $id = post('id');
-        if (preg_match('/^[0-9a-f-]{36}$/', $id)) {
-            if (post('action') === 'delete') {
-                [$st, $d] = dbu('DELETE', 'leads?id=eq.' . $id);
-                write_result($st, $d === [] ? [['ok' => 1]] : $d, 'Enquiry deleted.');
-                redirect($base, 303);
-            }
-            if (in_array(post('status'), $statuses, true)) {
-                [$st, $d] = dbu('PATCH', 'leads?id=eq.' . $id, ['status' => post('status')]);
-                write_result($st, $d, 'Status updated.');
-            }
-        }
-        $back = post('back');
-        redirect(str_starts_with($back, '/admin/enquiries') ? $back : $base, 303);
-    }
-
-    // Detail view
-    $view = (string) ($_GET['view'] ?? '');
-    if (preg_match('/^[0-9a-f-]{36}$/', $view)) {
-        $l = dbu_get('leads?select=*&id=eq.' . $view)[0] ?? null;
-        if (!$l) {
-            flash('Enquiry not found.', 'err');
-            redirect($base, 303);
-        }
-        $phone = preg_replace('/[^+0-9]/', '', (string) $l['phone']);
-        $wa = ltrim($phone, '+');
-        $mailto = $l['email'] ? 'mailto:' . $l['email'] . '?subject=' . rawurlencode('Re: your enquiry' . ($l['product_interest'] ? ' – ' . $l['product_interest'] : '')) : '';
-        $contact = '<div class="grid gap-2">'
-            . ($phone ? '<a href="tel:' . e($phone) . '" class="' . A_BTN_OUT . ' justify-start">' . icon('phone') . 'Call</a>' : '')
-            . ($wa ? '<a href="https://wa.me/' . e($wa) . '" target="_blank" rel="noreferrer" class="' . A_BTN_OUT . ' justify-start">' . icon('message-circle') . 'WhatsApp</a>' : '')
-            . ($mailto ? '<a href="' . e($mailto) . '" class="' . A_BTN_OUT . ' justify-start">' . icon('mail') . 'Reply by email</a>' : '') . '</div>';
-        $row = fn($k, $v) => $v !== '' && $v !== null ? '<div class="grid gap-1 py-3 sm:grid-cols-[160px_1fr]"><dt class="text-sm text-muted-foreground">' . e($k) . '</dt><dd class="text-sm font-medium [overflow-wrap:anywhere]">' . nl2br(e((string) $v)) . '</dd></div>' : '';
-        $details = '<dl class="divide-y divide-border">' . $row('Name', $l['name']) . $row('Company', $l['company']) . $row('Phone', $l['phone']) . $row('Email', $l['email'])
-            . $row('Requirement', $l['product_interest']) . $row('Message', $l['message']) . $row('Received', fmt_dt($l['created_at'])) . $row('Source page', $l['source_page'])
-            . $row('Referrer', $l['referrer'] ?? '') . $row('Campaign', trim(implode(' / ', array_filter([$l['utm_source'] ?? '', $l['utm_medium'] ?? '', $l['utm_campaign'] ?? ''])))) . '</dl>';
-        $statusForm = '<form method="post" class="flex flex-wrap gap-2">' . f_csrf() . '<input type="hidden" name="id" value="' . e($l['id']) . '"><input type="hidden" name="back" value="' . e('/admin/enquiries?view=' . $l['id']) . '">'
-            . implode('', array_map(fn($s) => '<button name="status" value="' . $s . '" class="rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors ' . ($s === $l['status'] ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:border-primary/40') . '">' . ucfirst($s) . '</button>', $statuses)) . '</form>';
-        $body = a_title($l['name'] ?: 'Enquiry', ($l['company'] ? $l['company'] . ' · ' : '') . fmt_dt($l['created_at']),
-            '<a href="' . url($base) . '" class="' . A_BTN_OUT . '">' . icon('arrow-left') . 'Back</a>'
-            . a_icon_form(['id' => $l['id'], 'action' => 'delete'], 'trash', 'Delete enquiry', 'danger', 'Delete this enquiry permanently?'), 'inbox')
-            . '<div class="grid gap-6 lg:grid-cols-3"><div class="lg:col-span-2">' . a_card('Enquiry details', $details, lead_badge($l['status']), 'clipboard-list') . '</div>'
-            . '<div class="space-y-6">' . a_card('Contact', $contact ?: '<p class="text-sm text-muted-foreground">No contact details.</p>', '', 'phone') . a_card('Status', $statusForm, '', 'clock') . '</div></div>';
-        admin_render('Enquiry', $body);
-    }
-
-    $q = strtolower(trim((string) ($_GET['q'] ?? '')));
-    $filter = in_array($_GET['status'] ?? '', $statuses, true) ? $_GET['status'] : '';
-    $all = array_values(array_filter(dbu_get('leads?select=*&order=created_at.desc&limit=1000'), fn($l) => !$quote || $l['product_interest']));
-    $rows = array_filter($all, fn($l) => ($filter === '' || $l['status'] === $filter) && ($q === '' || str_contains(strtolower(implode(' ', [$l['name'], $l['email'], $l['phone'], $l['company'], $l['product_interest']])), $q)));
-    $count = fn($s) => count(array_filter($all, fn($l) => $l['status'] === $s));
-    $link = fn($s) => url('/admin/enquiries?' . http_build_query(array_filter(['type' => $quote ? 'quote' : null, 'status' => $s ?: null])));
-    $tabs = a_tabs(array_merge([['All', $link(''), $filter === '', count($all)]], array_map(fn($s) => [ucfirst($s), $link($s), $filter === $s, $count($s)], $statuses)));
-    $self = '/admin/enquiries?' . ($_SERVER['QUERY_STRING'] ?? '');
-    $tr = '';
-    foreach ($rows as $l) {
-        $opts = implode('', array_map(fn($s) => '<option value="' . $s . '"' . ($s === $l['status'] ? ' selected' : '') . '>' . ucfirst($s) . '</option>', $statuses));
-        $phone = preg_replace('/[^+0-9]/', '', (string) $l['phone']);
-        $tr .= '<tr class="align-middle"><td><a href="' . url('/admin/enquiries?view=' . $l['id']) . '" class="flex items-center gap-3"><span class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 font-display text-sm font-bold text-primary">' . e(strtoupper(substr($l['name'] ?: '?', 0, 1))) . '</span><span><span class="block font-semibold hover:text-primary">' . e($l['name']) . '</span><span class="block text-xs text-muted-foreground">' . e($l['company']) . '</span></span></a></td>'
-            . '<td><p>' . e($l['phone']) . '</p><p class="text-xs text-muted-foreground">' . e($l['email']) . '</p></td>'
-            . '<td class="max-w-xs"><p class="font-medium">' . e($l['product_interest'] ?: 'General') . '</p><p class="line-clamp-1 text-xs text-muted-foreground">' . e($l['message']) . '</p></td>'
-            . '<td class="whitespace-nowrap text-xs text-muted-foreground">' . e(fmt_dt($l['created_at'])) . '<br>' . e($l['source_page'] ?: '—') . '</td>'
-            . '<td><form method="post">' . f_csrf() . '<input type="hidden" name="id" value="' . e($l['id']) . '"><input type="hidden" name="back" value="' . e($self) . '"><select name="status" onchange="this.form.submit()" class="rounded-lg border border-input bg-card px-2.5 py-1.5 text-xs font-semibold">' . $opts . '</select></form></td>'
-            . '<td>' . a_actions(
-                a_icon_link(url('/admin/enquiries?view=' . $l['id']), 'eye', 'View details'),
-                $phone ? a_icon_link('tel:' . $phone, 'phone', 'Call') : '',
-                $l['email'] ? a_icon_link('mailto:' . $l['email'], 'mail', 'Email') : '',
-                a_icon_form(['id' => $l['id'], 'action' => 'delete'], 'trash', 'Delete', 'danger', 'Delete this enquiry permanently?')
-            ) . '</td></tr>';
-    }
-    $body = a_title($quote ? 'Quote Requests' : 'Contact Enquiries', "Everything sent through the website's forms.", '', $quote ? 'clipboard-list' : 'inbox')
-        . '<div class="mb-5 flex flex-wrap items-center justify-between gap-3">' . $tabs . a_search('Search name, email, phone…', array_filter(['type' => $quote ? 'quote' : null, 'status' => $filter ?: null])) . '</div>'
-        . a_table(['Name', 'Contact', 'Requirement', 'Received', 'Status', ''], $tr, a_empty('inbox', $q || $filter ? 'No matching enquiries' : 'No enquiries yet', $q || $filter ? 'Try a different search or filter.' : 'Form submissions from the website will appear here.'));
-    admin_render($quote ? 'Quote Requests' : 'Enquiries', $body);
-}
-
 
 function admin_page_integrations(): void
 {

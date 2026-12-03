@@ -13,7 +13,7 @@ require __DIR__ . '/app/layout.php';
 foreach (['home', 'static', 'catalogue', 'blog', 'system', 'services'] as $page) {
     require __DIR__ . "/app/pages/$page.php";
 }
-foreach (['auth', 'ui', 'pages_core', 'pages_content', 'pages_system'] as $f) {
+foreach (['auth', 'ui', 'pages_core', 'pages_content', 'pages_system', 'pages_leads'] as $f) {
     require __DIR__ . "/app/admin/$f.php";
 }
 

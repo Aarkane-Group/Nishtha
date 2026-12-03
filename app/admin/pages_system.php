@@ -30,7 +30,7 @@ function admin_page_website(string $mode): void
             $patch = ['website_content' => $wc];
         } else {
             $landing = post('landing');
-            $prefs['landing'] = in_array($landing, ['/admin/products', '/admin/blog', '/admin/enquiries'], true) ? $landing : '/admin';
+            $prefs['landing'] = in_array($landing, ['/admin/products', '/admin/blog', '/admin/enquiries', '/admin/leads'], true) ? $landing : '/admin';
             $patch = ['admin_preferences' => $prefs];
         }
         [$st, $d] = dbu('PATCH', 'site_settings?id=eq.1', $patch);
@@ -62,7 +62,7 @@ function admin_page_website(string $mode): void
             . f_input('logo', 'Logo path or URL', $c['logo']) . '<div class="sm:col-span-2">' . f_text('address', 'Address', $c['address'], 3) . '</div></div>', '', 'globe');
         $title = 'Global Settings';
     } else {
-        $cards = a_card('Admin preferences', '<div class="max-w-md">' . f_select('landing', 'Open this screen after sign-in', ['/admin' => 'Dashboard', '/admin/products' => 'Products', '/admin/blog' => 'Blog posts', '/admin/enquiries' => 'Enquiries'], $prefs['landing'] ?? '/admin') . '</div>', '', 'sliders');
+        $cards = a_card('Admin preferences', '<div class="max-w-md">' . f_select('landing', 'Open this screen after sign-in', ['/admin' => 'Dashboard', '/admin/products' => 'Products', '/admin/blog' => 'Blog posts', '/admin/enquiries' => 'Enquiries', '/admin/leads' => 'Leads & conversions'], $prefs['landing'] ?? '/admin') . '</div>', '', 'sliders');
         $title = 'General Settings';
     }
     $ic = ['homepage' => 'house', 'global-settings' => 'globe'][$mode] ?? 'sliders';
@@ -232,9 +232,12 @@ function admin_dispatch(array $seg): void
 {
     $sub = $seg[1] ?? '';
     $section = $seg[2] ?? '';
+    leads_ensure_schema();
     match (true) {
         $sub === '' => admin_page_dashboard(),
         $sub === 'enquiries' => admin_page_enquiries(),
+        $sub === 'leads' => admin_page_leads(),
+        $sub === 'lead-poll' => admin_lead_poll(),
         $sub === 'products' => admin_page_products(),
         $sub === 'blog' => admin_page_blog(),
         $sub === 'seo' => admin_page_seo(),

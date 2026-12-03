@@ -12,7 +12,7 @@ function admin_nav(): array
         ['Overview', [['Dashboard', '/admin', 'layout-dashboard']]],
         ['Content', [['Blog Posts', '/admin/blog', 'file-text'], ['Media Library', '/admin/s/media', 'image']]],
         ['Products', [['All Products', '/admin/products', 'package'], ['Product Categories', '/admin/products?view=categories', 'folder'], ['Mega Menu', '/admin/s/mega-menu', 'list']]],
-        ['Enquiries', [['Contact Enquiries', '/admin/enquiries', 'inbox'], ['Quote Requests', '/admin/enquiries?type=quote', 'clipboard-list']]],
+        ['Sales', [['Enquiries', '/admin/enquiries', 'inbox', 'new-leads'], ['Leads & Conversions', '/admin/leads', 'trending-up']]],
         ['SEO & Marketing', [['SEO Settings', '/admin/seo', 'search'], ['Integrations', '/admin/integrations', 'chart-column'], ['Structured Data', '/admin/s/structured-data', 'code']]],
         ['Website', [['Homepage Sections', '/admin/s/homepage', 'house'], ['Global Settings', '/admin/s/global-settings', 'globe']]],
         ['System', [['Admin Users', '/admin/s/users', 'users'], ['General Settings', '/admin/s/general', 'sliders']]],
@@ -28,7 +28,7 @@ function admin_nav_active(string $to): bool
         [$p, $q] = explode('?', $to, 2);
         return $path === $p && str_contains($qs, $q);
     }
-    if ($to === '/admin/products' && str_contains($qs, 'view=categories') || $to === '/admin/enquiries' && str_contains($qs, 'type=quote')) {
+    if ($to === '/admin/products' && str_contains($qs, 'view=categories')) {
         return false;
     }
     if ($to === '/admin/products' && $path === '/admin/products' && str_contains($qs, 'category')) {
@@ -52,12 +52,18 @@ function admin_render(string $title, string $body): void
     $nav = '';
     foreach (admin_nav() as [$group, $items]) {
         $nav .= '<div><p class="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-steel-foreground/40">' . e($group) . '</p><div class="space-y-0.5">';
-        foreach ($items as [$label, $to, $ic]) {
+        foreach ($items as $item) {
+            [$label, $to, $ic] = $item;
             $active = admin_nav_active($to);
+            $badge = '';
+            if (($item[3] ?? '') === 'new-leads') {
+                $n = db_count('leads', 'status=eq.new');
+                $badge = '<span data-new-leads class="ml-auto min-w-5 rounded-full bg-highlight px-1.5 py-px text-center text-[11px] font-bold text-steel' . ($n ? '' : ' hidden') . '">' . $n . '</span>';
+            }
             $nav .= '<a href="' . url($to) . '"' . ($active ? ' aria-current="page"' : '') . ' class="group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors '
                 . ($active ? 'bg-white/10 text-white' : 'text-steel-foreground/65 hover:bg-white/5 hover:text-white') . '">'
                 . ($active ? '<span class="absolute -left-3 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-highlight"></span>' : '')
-                . icon($ic, 'size-[18px] shrink-0 ' . ($active ? 'text-highlight' : 'text-steel-foreground/50 group-hover:text-steel-foreground/80')) . e($label) . '</a>';
+                . icon($ic, 'size-[18px] shrink-0 ' . ($active ? 'text-highlight' : 'text-steel-foreground/50 group-hover:text-steel-foreground/80')) . e($label) . $badge . '</a>';
         }
         $nav .= '</div></div>';
     }
@@ -127,6 +133,32 @@ function admin_render(string $title, string $body): void
     var x = e.target.closest('[data-flash-close]');
     if (x) x.closest('[data-flash]').remove();
   });
+  // Live new-enquiry counter: sidebar badge, tab title and a toast when a new one arrives.
+  var badge = document.querySelector('[data-new-leads]'), baseTitle = document.title;
+  var last = badge ? parseInt(badge.textContent, 10) || 0 : 0;
+  function showCount(n) {
+    if (!badge) return;
+    badge.textContent = n; badge.classList.toggle('hidden', !n);
+    document.title = (n ? '(' + n + ') ' : '') + baseTitle;
+  }
+  function toast(n) {
+    var t = document.createElement('a');
+    t.href = '<?= url('/admin/enquiries?status=new') ?>';
+    t.className = 'fixed bottom-5 right-5 z-[60] flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 text-sm font-semibold shadow-lift';
+    t.innerHTML = '<span class="inline-flex size-9 items-center justify-center rounded-full bg-highlight text-steel"><?= str_replace("'", "\\'", icon('inbox', 'size-4')) ?></span><span>New enquiry received<span class="block text-xs font-normal text-muted-foreground">' + n + ' waiting · click to view</span></span>';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 12000);
+  }
+  function poll() {
+    if (!badge || document.hidden) return;
+    fetch('<?= url('/admin/lead-poll') ?>', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (!d || typeof d.new !== 'number') return; if (d.new > last) toast(d.new); last = d.new; showCount(d.new); })
+      .catch(function () {});
+  }
+  showCount(last);
+  setInterval(poll, 45000);
+  document.addEventListener('visibilitychange', poll);
   var fl = document.querySelector('[data-flash]');
   if (fl) setTimeout(function () { fl.style.opacity = '0'; setTimeout(function () { fl.remove(); }, 500); }, 6000);
 })();
@@ -189,6 +221,7 @@ function a_badge(string $label, string $tone = 'muted'): string
     $map = [
         'success' => 'bg-success/10 text-success', 'muted' => 'bg-muted text-muted-foreground', 'warn' => 'bg-highlight/15 text-highlight-foreground',
         'primary' => 'bg-primary/10 text-primary', 'danger' => 'bg-destructive/10 text-destructive',
+        'info' => 'bg-sky-500/10 text-sky-700', 'violet' => 'bg-violet-500/10 text-violet-700',
     ];
     return '<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ' . ($map[$tone] ?? $map['muted']) . '"><span class="size-1.5 rounded-full bg-current"></span>' . e($label) . '</span>';
 }

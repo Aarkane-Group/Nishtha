@@ -87,16 +87,27 @@ function handle_enquiry(): void
         if ($st >= 300) {
             throw new RuntimeException($res['message'] ?? 'insert failed');
         }
+        $leadId = (string) ($res[0]['id'] ?? '');
     } catch (Throwable $ex) {
         json_out(['ok' => false, 'error' => 'Unable to send enquiry. Please call us instead.'], 500);
     }
 
     if (cfg('enquiry_email')) {
-        $body = '';
+        $body = "New enquiry from the website\n\n";
         foreach ($d as $k => $v) {
-            $body .= ucfirst(str_replace('_', ' ', $k)) . ': ' . $v . "\n";
+            if ($v !== '') {
+                $body .= ucfirst(str_replace('_', ' ', $k)) . ': ' . $v . "\n";
+            }
         }
-        @mail(cfg('enquiry_email'), 'New enquiry from ' . $d['name'], $body, 'From: ' . site()['email']);
+        if ($leadId !== '') {
+            $body .= "\nOpen in admin (update status, add notes):\n" . site()['url'] . '/admin/enquiries?view=' . $leadId . "\n";
+        }
+        $headers = 'From: ' . site()['email'] . "\r\nContent-Type: text/plain; charset=UTF-8";
+        if ($d['email'] !== '' && !preg_match('/[\r\n]/', $d['email'])) {
+            $headers .= "\r\nReply-To: " . $d['email'];
+        }
+        $subject = 'New enquiry: ' . ($d['product_interest'] !== '' ? $d['product_interest'] . ' – ' : '') . $d['name'];
+        @mail(cfg('enquiry_email'), '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers);
     }
     json_out(['ok' => true]);
 }
