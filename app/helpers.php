@@ -338,3 +338,45 @@ function page_head(string $title, string $description, string $path, ?string $cr
         'jsonld' => $jsonld,
     ];
 }
+
+/** reCAPTCHA secret key: Admin → Integrations (database) first, then the RECAPTCHA_SECRET_KEY environment variable. */
+function recaptcha_secret(): string
+{
+    try {
+        $v = db()->query('SELECT recaptcha_secret_key FROM site_settings WHERE id = 1')->fetchColumn();
+        if (is_string($v) && trim($v) !== '') {
+            return trim($v);
+        }
+    } catch (Throwable $e) {
+        // Column not added yet — fall back to the environment variable.
+    }
+    return (string) (getenv('RECAPTCHA_SECRET_KEY') ?: '');
+}
+
+/** Ask Google to verify a reCAPTCHA response token. Returns Google's JSON reply (['success' => bool, 'error-codes' => [...]]). */
+function recaptcha_verify(string $secret, string $token, ?string $ip = null): array
+{
+    $post = ['secret' => $secret, 'response' => $token];
+    if ($ip) {
+        $post['remoteip'] = $ip;
+    }
+    $ch = curl_init('https://www.google.com/recaptcha/api/siteverify');
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query($post), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_CONNECTTIMEOUT => 5]);
+    $raw = curl_exec($ch);
+    $res = is_string($raw) ? json_decode($raw, true) : null;
+    return is_array($res) ? $res : ['success' => false, 'error-codes' => ['connection-failed']];
+}
+
+/** Adds site_settings.recaptcha_secret_key on databases created before it existed (safe to call repeatedly). */
+function recaptcha_ensure_column(): void
+{
+    if (isset(db_columns('site_settings')['recaptcha_secret_key'])) {
+        return;
+    }
+    try {
+        db()->exec('ALTER TABLE site_settings ADD COLUMN recaptcha_secret_key VARCHAR(255) NULL AFTER recaptcha_site_key');
+    } catch (Throwable $e) {
+        // Already added by a concurrent request, or no ALTER permission — the migration file covers it.
+    }
+    db_columns('site_settings', true);
+}

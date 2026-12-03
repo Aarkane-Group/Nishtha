@@ -214,6 +214,7 @@ function admin_page_integrations(): void
         ['google_site_verification', null, 'Google Search Console', 'Verification content value', 'Search Console → Add property → HTML tag method; paste only the content value.', 'search'],
         ['bing_site_verification', null, 'Bing Webmaster Tools', 'Verification content value', 'Bing Webmaster → Add site → HTML meta tag.', 'globe'],
     ];
+    recaptcha_ensure_column();
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         csrf_check();
         $p = [];
@@ -226,13 +227,47 @@ function admin_page_integrations(): void
         $p['recaptcha_site_key'] = post_null('recaptcha_site_key');
         $p['recaptcha_enabled'] = post_bool('recaptcha_enabled');
         $p['cookie_consent_enabled'] = post_bool('cookie_consent_enabled');
+        // Secret key: blank keeps the saved one, the "remove" box clears it.
+        $newSecret = trim((string) ($_POST['recaptcha_secret_key'] ?? ''));
+        if (!empty($_POST['recaptcha_secret_clear'])) {
+            $p['recaptcha_secret_key'] = null;
+        } elseif ($newSecret !== '') {
+            $p['recaptcha_secret_key'] = $newSecret;
+        }
+        $secret = array_key_exists('recaptcha_secret_key', $p) ? (string) $p['recaptcha_secret_key'] : recaptcha_secret();
+        $keyOk = fn($k) => (bool) preg_match('/^[A-Za-z0-9_-]{20,100}$/', (string) $k);
+        $err = null;
         if ($p['ga_enabled'] && !preg_match('/^G-[A-Z0-9]+$/', (string) $p['ga_measurement_id'])) {
-            flash('Enter a valid GA4 measurement ID.', 'err');
+            $err = 'Enter a valid GA4 measurement ID.';
         } elseif ($p['clarity_enabled'] && !preg_match('/^[a-zA-Z0-9]+$/', (string) $p['clarity_project_id'])) {
-            flash('Enter a valid Clarity project ID.', 'err');
+            $err = 'Enter a valid Clarity project ID.';
+        } elseif ($p['recaptcha_site_key'] !== null && !$keyOk($p['recaptcha_site_key'])) {
+            $err = 'The reCAPTCHA site key looks wrong. Copy it again from the Google reCAPTCHA admin console.';
+        } elseif ($newSecret !== '' && !$keyOk($newSecret)) {
+            $err = 'The reCAPTCHA secret key looks wrong. Copy it again from the Google reCAPTCHA admin console.';
+        } elseif ($p['recaptcha_enabled'] && ($p['recaptcha_site_key'] === null || $secret === '')) {
+            $err = 'To turn on reCAPTCHA, enter both the site key and the secret key.';
+        }
+        // Optional live test: the admin ticked the test checkbox rendered with the saved site key.
+        $test = '';
+        $token = (string) ($_POST['g-recaptcha-response'] ?? '');
+        $savedSite = (string) (dbu_get('site_settings?select=recaptcha_site_key&id=eq.1')[0]['recaptcha_site_key'] ?? '');
+        if (!$err && $token !== '' && $secret !== '' && $savedSite !== '' && $savedSite === (string) $p['recaptcha_site_key']) {
+            $res = recaptcha_verify($secret, $token, $_SERVER['REMOTE_ADDR'] ?? null);
+            if (!empty($res['success'])) {
+                $test = ' reCAPTCHA test passed: the site key and secret key work together.';
+            } else {
+                $codes = implode(', ', $res['error-codes'] ?? ['unknown']);
+                $err = in_array('invalid-input-secret', $res['error-codes'] ?? [], true)
+                    ? 'reCAPTCHA test failed: Google rejected the secret key. Make sure you pasted the secret key (not the site key) from the same reCAPTCHA site.'
+                    : 'reCAPTCHA test failed (' . $codes . '). Tick the box again, then save within two minutes.';
+            }
+        }
+        if ($err) {
+            flash($err, 'err');
         } else {
             [$st, $d] = dbu('PATCH', 'site_settings?id=eq.1', $p);
-            write_result($st, $d, 'Saved. Tracking is active for visitors from their next page load.');
+            write_result($st, $d, 'Saved. Changes apply to visitors from their next page load.' . $test);
         }
         redirect('/admin/integrations', 303);
     }
@@ -244,7 +279,23 @@ function admin_page_integrations(): void
         $badge = $val && $on ? a_badge('Connected', 'success') : a_badge('Not configured', 'muted');
         $cards .= a_card($label, '<input name="' . $key . '" value="' . e($val) . '" placeholder="' . e($hint) . '" class="' . A_INPUT . ' !mt-0"><p class="mt-2 text-xs text-muted-foreground">' . e($help) . '</p>' . ($toggle ? '<div class="mt-4">' . f_check($toggle, 'Enabled', $on) . '</div>' : ''), $badge, $ic);
     }
-    $cards .= a_card('Google reCAPTCHA v2', f_input('recaptcha_site_key', 'Site key', $s['recaptcha_site_key'] ?? '') . '<div class="mt-4">' . f_check('recaptcha_enabled', 'Enable form protection', !empty($s['recaptcha_enabled'])) . '</div><p class="mt-3 text-xs text-muted-foreground">Set the secret key as the <code>RECAPTCHA_SECRET_KEY</code> environment variable on the server before enabling.</p>', !empty($s['recaptcha_enabled']) ? a_badge('On', 'success') : a_badge('Off', 'muted'), 'lock');
+    $savedSecret = (string) ($s['recaptcha_secret_key'] ?? '');
+    $envSecret = $savedSecret === '' && getenv('RECAPTCHA_SECRET_KEY');
+    $secretNote = $savedSecret !== ''
+        ? '<span class="inline-flex items-center gap-1.5 font-medium text-success">' . icon('check', 'size-3.5') . 'Secret key saved (ending …' . e(substr($savedSecret, -4)) . '). Leave blank to keep it.</span>'
+        : ($envSecret ? 'Using the secret key from the server environment variable. Enter one here to override it.' : 'Not saved yet.');
+    $rcOn = !empty($s['recaptcha_enabled']) && !empty($s['recaptcha_site_key']) && ($savedSecret !== '' || $envSecret);
+    $rcBody = '<p class="text-sm text-muted-foreground">Adds the “I\'m not a robot” checkbox to every enquiry and quotation form (home, contact, services and all product pages). Enquiries are rejected unless Google confirms the visitor is human.</p>'
+        . '<div class="mt-4 space-y-4">' . f_input('recaptcha_site_key', 'Site key (public)', $s['recaptcha_site_key'] ?? '', 'placeholder="6Lc…" autocomplete="off" spellcheck="false"')
+        . '<label class="block text-sm font-semibold text-foreground/85">Secret key (private)<input name="recaptcha_secret_key" type="password" value="" autocomplete="new-password" spellcheck="false" placeholder="' . ($savedSecret !== '' ? '•••••••••••••••• (saved)' : '6Lc…') . '" class="' . A_INPUT . ' font-normal"></label>'
+        . '<p class="-mt-2 text-xs text-muted-foreground">' . $secretNote . '</p>'
+        . ($savedSecret !== '' ? '<label class="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="recaptcha_secret_clear" value="1" class="size-4 rounded border-input"> Remove the saved secret key</label>' : '')
+        . f_check('recaptcha_enabled', 'Protect forms with reCAPTCHA', !empty($s['recaptcha_enabled'])) . '</div>'
+        . (!empty($s['recaptcha_site_key']) && ($savedSecret !== '' || $envSecret)
+            ? '<div class="mt-5 rounded-xl border border-dashed border-border p-4"><p class="text-sm font-semibold">Test your keys</p><p class="mt-1 text-xs text-muted-foreground">Tick the box below, then press <strong>Save settings</strong>. We will ask Google to confirm the keys work before visitors see the check.</p><div class="mt-3 overflow-x-auto"><div class="g-recaptcha" data-sitekey="' . e($s['recaptcha_site_key']) . '"></div></div><script src="https://www.google.com/recaptcha/api.js" async defer></script></div>'
+            : '')
+        . '<div class="mt-4 rounded-xl bg-muted/60 p-3.5 text-xs leading-relaxed text-muted-foreground"><strong class="text-foreground">Get your keys:</strong> open <a class="font-semibold text-primary underline" href="https://www.google.com/recaptcha/admin/create" target="_blank" rel="noopener">google.com/recaptcha/admin</a>, choose <strong>reCAPTCHA v2 → “I\'m not a robot” Checkbox</strong>, add the domain <strong>' . e(parse_url(site()['url'], PHP_URL_HOST) ?: 'your domain') . '</strong>, then paste both keys here. The secret key is stored on the server only and never shown on the website.</div>';
+    $cards .= a_card('Google reCAPTCHA v2', $rcBody, $rcOn ? a_badge('Protecting forms', 'success') : (!empty($s['recaptcha_enabled']) ? a_badge('Keys missing', 'warn') : a_badge('Off', 'muted')), 'lock');
     $cards .= a_card('Cookie consent', f_check('cookie_consent_enabled', 'Ask permission before loading analytics', !empty($s['cookie_consent_enabled'])), '', 'eye');
-    admin_render('Integrations', '<form method="post">' . f_csrf() . a_title('Analytics Integrations', 'Connect Google Analytics, Microsoft Clarity and search engine verification.', '<button class="' . A_BTN . '">' . icon('save') . 'Save settings</button>', 'chart-column') . '<div class="grid gap-6 lg:grid-cols-2">' . $cards . '</div></form>');
+    admin_render('Integrations', '<form method="post">' . f_csrf() . a_title('Integrations', 'Connect Google Analytics, Microsoft Clarity, search engine verification and reCAPTCHA form protection.', '<button class="' . A_BTN . '">' . icon('save') . 'Save settings</button>', 'chart-column') . '<div class="grid gap-6 lg:grid-cols-2">' . $cards . '</div></form>');
 }

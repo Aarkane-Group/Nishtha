@@ -44,10 +44,10 @@ const DB_JSON_COLS = [
 const DB_PK = ['page_seo' => ['path'], 'content_drafts' => ['owner_type', 'owner_id']];
 
 /** column => bool|int|date|json|str for a table; [] if the table does not exist. */
-function db_columns(string $table): array
+function db_columns(string $table, bool $refresh = false): array
 {
     static $cache = [];
-    if (!isset($cache[$table])) {
+    if ($refresh || !isset($cache[$table])) {
         $st = db()->prepare('SELECT COLUMN_NAME, COLUMN_TYPE, DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION');
         $st->execute([$table]);
         $cols = [];

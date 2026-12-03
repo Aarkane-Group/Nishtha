@@ -81,18 +81,33 @@
     $$('[data-recaptcha]').forEach(function (box) {
       if (box.childElementCount || !window.grecaptcha || !window.grecaptcha.render) return;
       window.grecaptcha.ready(function () {
-        if (!box.childElementCount) window.grecaptcha.render(box, { sitekey: NG.recaptchaKey });
+        if (box.childElementCount) return;
+        box.dataset.widgetId = window.grecaptcha.render(box, {
+          sitekey: NG.recaptchaKey,
+          'expired-callback': function () { box.dataset.solved = ''; },
+          callback: function () {
+            box.dataset.solved = '1';
+            var e = box.closest('form') && $('[data-lead-error]', box.closest('form'));
+            if (e) e.classList.add('hidden');
+          }
+        });
       });
     });
+  }
+  function recaptchaReset(form) {
+    var box = $('[data-recaptcha]', form);
+    if (!box || box.dataset.widgetId === undefined || !window.grecaptcha) return;
+    box.dataset.solved = '';
+    try { window.grecaptcha.reset(+box.dataset.widgetId); } catch (e) { /* ignore */ }
   }
   var recaptchaScript;
   function ensureRecaptcha() {
     if (!NG.recaptchaKey || !$('[data-recaptcha]')) return;
     if (recaptchaScript) { renderRecaptcha(); return; }
     recaptchaScript = document.createElement('script');
-    recaptchaScript.src = 'https://www.google.com/recaptcha/api.js?render=explicit';
+    window.ngRecaptchaReady = renderRecaptcha;
+    recaptchaScript.src = 'https://www.google.com/recaptcha/api.js?render=explicit&onload=ngRecaptchaReady';
     recaptchaScript.async = true; recaptchaScript.defer = true;
-    recaptchaScript.onload = renderRecaptcha;
     document.head.appendChild(recaptchaScript);
   }
 
@@ -245,6 +260,16 @@
       form.addEventListener('submit', function (ev) {
         ev.preventDefault();
         err.classList.add('hidden');
+        var rc = NG.recaptchaKey && $('[data-recaptcha]', form);
+        if (rc) {
+          var ready = rc.dataset.widgetId !== undefined && window.grecaptcha;
+          if (!ready || !window.grecaptcha.getResponse(+rc.dataset.widgetId)) {
+            err.textContent = ready ? 'Please tick “I’m not a robot” before sending.' : 'The security check is still loading. Please wait a moment and try again.';
+            err.classList.remove('hidden');
+            ensureRecaptcha();
+            return;
+          }
+        }
         btn.disabled = true; btn.textContent = 'Sending…';
         fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } })
           .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
@@ -252,10 +277,10 @@
             if (!res.ok) throw new Error(res.error || "We couldn't send your enquiry. Please call us instead.");
             trackEvent('lead_submitted', form.elements.source_page.value);
             form.reset();
-            if (window.grecaptcha) try { window.grecaptcha.reset(); } catch (e) { /* ignore */ }
+            recaptchaReset(form);
             form.classList.add('hidden'); done.classList.remove('hidden');
           })
-          .catch(function (e) { err.textContent = e.message; err.classList.remove('hidden'); })
+          .catch(function (e) { err.textContent = e.message; err.classList.remove('hidden'); recaptchaReset(form); })
           .finally(function () { btn.disabled = false; btn.textContent = sent; });
       });
       $('[data-lead-again]', wrap).addEventListener('click', function () {

@@ -13,7 +13,7 @@ function admin_nav(): array
         ['Content', [['Blog Posts', '/admin/blog', 'file-text'], ['Media Library', '/admin/s/media', 'image']]],
         ['Products', [['All Products', '/admin/products', 'package'], ['Product Categories', '/admin/products?view=categories', 'folder'], ['Mega Menu', '/admin/s/mega-menu', 'list']]],
         ['Enquiries', [['Contact Enquiries', '/admin/enquiries', 'inbox'], ['Quote Requests', '/admin/enquiries?type=quote', 'clipboard-list']]],
-        ['SEO & Marketing', [['SEO Settings', '/admin/seo', 'search'], ['Analytics Integrations', '/admin/integrations', 'chart-column'], ['Structured Data', '/admin/s/structured-data', 'code']]],
+        ['SEO & Marketing', [['SEO Settings', '/admin/seo', 'search'], ['Integrations', '/admin/integrations', 'chart-column'], ['Structured Data', '/admin/s/structured-data', 'code']]],
         ['Website', [['Homepage Sections', '/admin/s/homepage', 'house'], ['Global Settings', '/admin/s/global-settings', 'globe']]],
         ['System', [['Admin Users', '/admin/s/users', 'users'], ['General Settings', '/admin/s/general', 'sliders']]],
     ];

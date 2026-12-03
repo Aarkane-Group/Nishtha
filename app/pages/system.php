@@ -56,21 +56,22 @@ function handle_enquiry(): void
     }
 
     $settings = get_public_settings();
-    if (!empty($settings['recaptcha_enabled'])) {
-        $secret = getenv('RECAPTCHA_SECRET_KEY') ?: '';
+    if (!empty($settings['recaptcha_enabled']) && !empty($settings['recaptcha_site_key'])) {
+        $secret = recaptcha_secret();
         $token = (string) ($_POST['g-recaptcha-response'] ?? '');
         if ($secret === '') {
             json_out(['ok' => false, 'error' => 'Form protection is not configured. Please contact us by phone.'], 503);
         }
         if ($token === '') {
-            json_out(['ok' => false, 'error' => 'Please complete the security check.'], 422);
+            json_out(['ok' => false, 'error' => 'Please tick "I\'m not a robot" before sending.'], 422);
         }
-        $ch = curl_init('https://www.google.com/recaptcha/api/siteverify');
-        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query(['secret' => $secret, 'response' => $token]), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10]);
-        $res = json_decode((string) curl_exec($ch), true);
-        curl_close($ch);
-        if (empty($res['success'])) {
-            json_out(['ok' => false, 'error' => 'Security check failed. Please try again.'], 422);
+        $res = recaptcha_verify($secret, $token, $_SERVER['REMOTE_ADDR'] ?? null);
+        $codes = $res['error-codes'] ?? [];
+        if (empty($res['success']) && array_intersect($codes, ['invalid-input-secret', 'missing-input-secret', 'connection-failed'])) {
+            // Our side is misconfigured or Google is unreachable: keep the enquiry rather than lose a customer.
+            error_log('reCAPTCHA could not verify an enquiry (' . implode(', ', $codes) . '); accepted without verification. Check the keys in Admin → Integrations.');
+        } elseif (empty($res['success'])) {
+            json_out(['ok' => false, 'error' => 'Security check failed or expired. Please tick "I\'m not a robot" again.'], 422);
         }
     }
 

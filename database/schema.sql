@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS site_settings (
   cookie_consent_enabled TINYINT(1) NOT NULL DEFAULT 1,
   recaptcha_enabled TINYINT(1) NOT NULL DEFAULT 0,
   recaptcha_site_key VARCHAR(255) NULL,
+  recaptcha_secret_key VARCHAR(255) NULL,
   website_content LONGTEXT NULL,
   admin_preferences LONGTEXT NULL,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
