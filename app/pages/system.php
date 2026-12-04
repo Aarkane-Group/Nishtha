@@ -198,6 +198,71 @@ function handle_robots(): void
         . "\nSitemap: " . site()['url'] . "/sitemap.xml\n";
 }
 
+/**
+ * /llms.txt (https://llmstxt.org): a plain Markdown map of the site for AI assistants and answer engines.
+ * Built live from the catalogue, services and blog so it never goes stale. Only indexable pages are listed.
+ */
+function handle_llms(): void
+{
+    $s = site();
+    $base = $s['url'];
+    $one = fn(?string $t) => trim(preg_replace('/\s+/u', ' ', strip_tags((string) $t)));
+    $line = fn(string $name, string $path, ?string $desc) => '- [' . $name . '](' . $base . $path . ')' . ($one($desc) !== '' ? ': ' . $one($desc) : '');
+
+    $out = '# ' . $s['legalName'] . ' (' . $s['name'] . ")\n\n";
+    $out .= '> ' . $one($s['description']) . "\n\n";
+    $out .= "Key facts:\n\n";
+    $out .= '- Legal name: ' . $s['legalName'] . '; brand: ' . $s['name'] . "\n";
+    $out .= '- Business: industrial valve manufacturer and supplier, valve automation, testing and project supply' . "\n";
+    $out .= '- Founded: ' . $s['foundedYear'] . "\n";
+    $out .= '- Location: ' . $one($s['address']) . ', India' . "\n";
+    $out .= '- Serves: ' . (cfg('seo', [])['area_served'] ?? 'Worldwide') . "; Oil & Gas, Refineries, Petrochemical, Chemical, Power, Steel, Water and process industries\n";
+    $out .= '- Phone / WhatsApp: ' . $s['phone'] . "\n";
+    $out .= '- Email: ' . $s['email'] . "\n";
+    $out .= '- Enquiries and quotations: ' . $base . "/contact\n\n";
+
+    $cg = get_catalogue();
+    $out .= "## Products\n\n";
+    foreach ($cg['categories'] as $c) {
+        if (empty($c['robots_index'])) {
+            continue;
+        }
+        $out .= $line($c['name'], '/products/' . $c['slug'], $c['short_description'] ?: $c['description']) . "\n";
+        foreach ($cg['types'] as $t) {
+            if ($t['category_id'] === $c['id'] && !empty($t['robots_index'])) {
+                $out .= '  ' . $line($t['name'], '/products/' . $c['slug'] . '/' . $t['slug'], $t['short_description']) . "\n";
+            }
+        }
+    }
+
+    $out .= "\n## Services\n\n";
+    $out .= $line('Value-added services', '/services', 'Valve automation and integration, inspection and testing, modification, coating and documentation before dispatch') . "\n";
+    $out .= $line('Valve automation', '/valve-automation', 'Pneumatic and electric actuator sizing, mounting, accessories and functional testing') . "\n";
+    foreach (services() as $sv) {
+        $out .= $line($sv['name'], '/' . $sv['slug'], $sv['summary']) . "\n";
+    }
+
+    $out .= "\n## Company\n\n";
+    $out .= $line('About', '/about', 'Company background, capabilities and approach') . "\n";
+    $out .= $line('Industries served', '/industries', null) . "\n";
+    $out .= $line('Contact', '/contact', 'Address, phone, email and enquiry form') . "\n";
+
+    $posts = array_filter(get_published_posts(), fn($p) => !empty($p['robots_index']));
+    if ($posts) {
+        $out .= "\n## Articles\n\n";
+        foreach (array_slice($posts, 0, 30) as $p) {
+            $out .= $line($p['title'], '/blog/' . $p['slug'], $p['excerpt'] ?? null) . "\n";
+        }
+    }
+
+    $out .= "\n## Optional\n\n";
+    $out .= '- [Sitemap](' . $base . "/sitemap.xml): every public page\n";
+
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: public, max-age=3600');
+    echo $out;
+}
+
 function serve_media(string $id): never
 {
     $row = preg_match('/^[0-9a-f-]{36}$/', $id) ? (db_get('media_library?select=storage_path,mime_type&id=eq.' . $id)[0] ?? null) : null;

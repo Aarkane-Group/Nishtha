@@ -22,8 +22,9 @@ function route_public(string $path): void
         '/track'                   => 'handle_track',
         '/sitemap.xml'             => 'handle_sitemap',
         '/robots.txt'              => 'handle_robots',
+        '/llms.txt'                => 'handle_llms',
     ];
-    // Media library files: /api/public/media/{id} serves the local upload, or falls back to the old live site.
+    // Media library files: /api/public/media/{id} serves the local upload, or 404s.
     if ($n === 4 && $seg[0] === 'api' && $seg[1] === 'public' && $seg[2] === 'media') {
         serve_media($seg[3]);
     }
