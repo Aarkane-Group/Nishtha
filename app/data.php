@@ -50,15 +50,113 @@ function get_catalogue_detail(string $cat, ?string $type = null, ?string $varian
         $faqs = [];
         foreach ($owner['sections'] as $s) {
             if (is_array($s) && ($s['kind'] ?? '') === 'faq' && !empty($s['visible']) && is_array($s['rows'] ?? null)) {
-                foreach ($s['rows'] as $row) {
-                    if (is_array($row) && is_string($row['label'] ?? null) && is_string($row['value'] ?? null)) {
-                        $faqs[] = ['question' => $row['label'], 'answer' => $row['value']];
-                    }
+                foreach (faq_normalize($s['rows']) as [$q, $a]) {
+                    $faqs[] = ['question' => $q, 'answer' => $a];
                 }
             }
         }
+    } else {
+        $faqs = array_map(fn($p) => ['question' => $p[0], 'answer' => $p[1]], faq_normalize(array_map(fn($f) => [$f['question'] ?? '', $f['answer'] ?? ''], $faqs)));
     }
     return ['catalogue' => $cg, 'category' => $category, 'type' => $t, 'variant' => $v, 'faqs' => $faqs];
+}
+
+/**
+ * Rebuilds clean [question, answer] pairs from FAQ rows. Imported content was split line by line into
+ * label/value pairs, so answer bullets ended up as "questions" and questions as "answers". This walks the
+ * rows as one stream of lines: a line ending in "?" starts a new question, bullets and plain text belong
+ * to the current answer, and a trailing "## Downloads" block (heading + links) is dropped. Rows that are
+ * already well formed (label = question, value = answer) pass through unchanged.
+ * Rows may be ['label' => .., 'value' => ..] or [question, answer]. Answers keep their lines ("\n").
+ */
+function faq_normalize(array $rows): array
+{
+    $out = [];
+    $cur = null;
+    $push = function () use (&$out, &$cur) {
+        if ($cur && $cur[0] !== '' && trim($cur[1]) !== '') {
+            $out[] = [$cur[0], trim($cur[1])];
+        }
+    };
+    foreach ($rows as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $label = (string) ($row['label'] ?? $row[0] ?? '');
+        $value = (string) ($row['value'] ?? $row[1] ?? '');
+        $lines = [];
+        foreach (preg_split('/\R/u', $label) as $i => $l) {
+            $lines[] = [trim($l), $i === 0];
+        }
+        foreach (preg_split('/\R/u', $value) as $l) {
+            $lines[] = [trim($l), false];
+        }
+        foreach ($lines as [$line, $isLabel]) {
+            if ($line === '') {
+                continue;
+            }
+            if (preg_match('/^#{1,6}\s/u', $line)) {
+                $push();
+                $cur = null; // headings (e.g. "## Downloads") end the FAQ list; skip what follows until a new question
+                continue;
+            }
+            if (preg_match('/^\[[^\]]*\]\([^)]*\)$/u', $line)) {
+                continue; // stray "[Download](url)" lines
+            }
+            $bullet = (bool) preg_match('/^[-*•]\s+/u', $line);
+            $endsQ = (bool) preg_match('/\?(\*\*)?\s*$/u', $line);
+            $isQuestion = !$bullet && ($endsQ || ($isLabel && ($cur === null || trim($cur[1]) !== '')));
+            if ($isQuestion) {
+                $push();
+                $q = preg_replace(['/^(?:Q\d*\s*[:.)]|[A-Z][.)]|\d{1,2}[.)])\s+/u', '/\*\*|__/u'], '', $line);
+                $cur = [trim($q), ''];
+            } elseif ($cur !== null) {
+                $cur[1] .= ($cur[1] === '' ? '' : "\n") . $line;
+            }
+        }
+    }
+    $push();
+    return $out;
+}
+
+/** FAQ answer as HTML: "- " lines become a bullet list, **bold** and [text](url) are rendered, the rest escaped. */
+function faq_answer_html(string $answer): string
+{
+    $inline = function (string $t): string {
+        $t = e($t);
+        $t = preg_replace('/\*\*(.+?)\*\*/u', '<strong class="font-semibold text-foreground">$1</strong>', $t);
+        $t = preg_replace_callback('/\[([^\]]+)\]\((https?:\/\/[^)\s]+|\/[^)\s]*)\)/u', fn($m) => '<a class="text-primary underline" href="' . $m[2] . '">' . $m[1] . '</a>', $t);
+        return str_replace('**', '', $t);
+    };
+    $html = '';
+    $list = [];
+    $flush = function () use (&$html, &$list) {
+        if ($list) {
+            $html .= '<ul class="mt-2 list-disc space-y-1.5 pl-5">' . implode('', array_map(fn($i) => '<li>' . $i . '</li>', $list)) . '</ul>';
+            $list = [];
+        }
+    };
+    foreach (preg_split('/\R/u', trim($answer)) as $line) {
+        $line = trim($line);
+        if ($line === '') {
+            continue;
+        }
+        if (preg_match('/^[-*•]\s+(.*)$/u', $line, $m)) {
+            $list[] = $inline($m[1]);
+        } else {
+            $flush();
+            $html .= '<p class="mt-2 first:mt-0">' . $inline($line) . '</p>';
+        }
+    }
+    $flush();
+    return $html;
+}
+
+/** FAQ answer as plain text (for JSON-LD): markdown markers removed, lines joined. */
+function faq_answer_text(string $answer): string
+{
+    $t = preg_replace(['/^[-*•]\s+/mu', '/\*\*|__/u', '/\[([^\]]+)\]\([^)]*\)/u'], ['', '', '$1'], trim($answer));
+    return trim(preg_replace('/\s*\R\s*/u', ' ', $t));
 }
 
 function get_legacy_redirect(string $path): ?array

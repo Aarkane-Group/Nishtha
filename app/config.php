@@ -1,7 +1,7 @@
 <?php
 /**
- * Central configuration. Company details mirror src/config/site.ts and are
- * overridden at runtime by site_settings.website_content.company from the live database.
+ * Central configuration. Company details are defaults, overridden at runtime by
+ * site_settings.website_content.company from the database.
  */
 return [
     'site' => [
@@ -27,12 +27,6 @@ return [
         'user' => 'root',
         'pass' => '',
     ],
-
-    // Live site used only by database/install.php to import the original content once,
-    // and as a fallback for old /api/public/media/{id} URLs whose file was not imported.
-    'import_source' => 'https://wsqvkvcownnfmcxxggax.supabase.co',
-    'import_key'    => 'sb_publishable_wlJozViUvTihd57RgjS-Qg_ZlAr8Nsh',
-    'legacy_media_base' => 'https://nishthaglobal1.lovable.app',
 
     // Public site URL used for canonical links, Open Graph URLs, structured data and the sitemap.
     // Empty = detect from the request.

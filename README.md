@@ -6,10 +6,10 @@ and MySQL/MariaDB (XAMPP works as is).
 ## Setup
 
 1. Start Apache and MySQL in XAMPP.
-2. `php database/install.php` — creates the **`nishtha`** database and all tables (`database/schema.sql`), copies the
-   existing website content from the old live site once, and creates the first admin account (the password is printed).
+2. `php database/install.php` — creates the **`nishtha`** database and all tables (`database/schema.sql`), loads the
+   bundled content snapshot (`database/content.sql`) into an empty database, and creates the first admin account (the password is printed).
    - Use `--admin-email=you@example.com --admin-password=secret` to choose your own login.
-   - `--reimport` replaces the content tables with a fresh copy from the live site.
+   - `--reimport` replaces the content tables with a fresh copy of `database/content.sql`.
    - Alternatively import `database/schema.sql` then `database/content.sql` in phpMyAdmin (content snapshot, no accounts).
 3. Database connection settings are in `app/config.php` (`db`: host, name, user, pass).
 4. Open the site; sign in at `/auth`, dashboard at `/admin`.

@@ -26,50 +26,18 @@ foreach (array_filter(array_map('trim', explode(";\n", file_get_contents(__DIR__
 }
 echo "Database `{$c['name']}` ready.\n";
 
-// 2. import existing content
-function remote(string $table, int $offset): array
-{
-    $ch = curl_init(rtrim(cfg('import_source'), '/') . "/rest/v1/$table?select=*&limit=1000&offset=$offset");
-    curl_setopt_array($ch, [
-        CURLOPT_HTTPHEADER => ['apikey: ' . cfg('import_key')], CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30,
-        CURLOPT_SSL_VERIFYPEER => !(PHP_OS_FAMILY === 'Windows' && !ini_get('curl.cainfo') && !ini_get('openssl.cafile')),
-    ]);
-    $raw = curl_exec($ch);
-    $ok = curl_getinfo($ch, CURLINFO_HTTP_CODE) === 200;
-    curl_close($ch);
-    $rows = $ok ? json_decode((string) $raw, true) : null;
-    return is_array($rows) ? $rows : [];
-}
-
-$order = ['site_settings', 'product_categories', 'product_types', 'product_variants', 'content_faqs', 'related_products', 'blog_categories', 'blog_tags',
-    'blog_posts', 'page_seo', 'slug_redirects', 'media_library', 'product_media', 'product_documents'];
-foreach ($order as $table) {
-    if (db_count($table) > 0 && !isset($opts['reimport'])) {
-        echo str_pad($table, 20) . "already has data — skipped\n";
-        continue;
-    }
-    if (isset($opts['reimport'])) {
-        db()->exec('SET FOREIGN_KEY_CHECKS=0');
+// 2. load the bundled content snapshot (database/content.sql) into an empty database
+$seeded = ['site_settings', 'product_categories', 'product_types', 'content_faqs'];
+if (isset($opts['reimport']) || db_count('product_categories') === 0) {
+    db()->exec('SET FOREIGN_KEY_CHECKS=0');
+    foreach ($seeded as $table) {
         db()->exec("DELETE FROM `$table`");
-        db()->exec('SET FOREIGN_KEY_CHECKS=1');
     }
-    $cols = db_columns($table);
-    $n = 0;
-    for ($off = 0;; $off += 1000) {
-        $rows = remote($table, $off);
-        foreach ($rows as $row) {
-            [$st, $res] = db_exec('POST', $table, array_intersect_key($row, $cols));
-            if ($st >= 300) {
-                echo "  ! $table: " . ($res['message'] ?? $st) . "\n";
-            } else {
-                $n++;
-            }
-        }
-        if (count($rows) < 1000) {
-            break;
-        }
-    }
-    echo str_pad($table, 20) . "$n rows imported\n";
+    db()->exec(file_get_contents(__DIR__ . '/content.sql'));
+    db()->exec('SET FOREIGN_KEY_CHECKS=1');
+    echo "Content imported from database/content.sql.\n";
+} else {
+    echo "Content already present — skipped (use --reimport to reload database/content.sql).\n";
 }
 if (db_count('site_settings', 'id=eq.1') === 0) {
     db_exec('POST', 'site_settings', ['id' => 1]);

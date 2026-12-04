@@ -3,11 +3,15 @@
 
 function accordion(array $items): string
 {
+    $items = faq_normalize($items);
+    if (!$items) {
+        return '';
+    }
     $html = '<div class="mt-8 max-w-4xl space-y-3" data-accordion>';
     foreach ($items as $i => [$q, $a]) {
         $html .= '<div class="rounded-2xl border border-border bg-card px-6 shadow-panel transition-colors hover:border-primary/30"><h3 class="flex"><button type="button" data-acc-trigger aria-expanded="false" class="flex flex-1 cursor-pointer items-center justify-between gap-4 py-5 text-left text-[0.95rem] font-semibold">' . e($q)
             . icon('chevron-down', 'h-5 w-5 shrink-0 rounded-full text-primary transition-transform duration-200') . '</button></h3>'
-            . '<div data-acc-panel class="hidden overflow-hidden"><div class="pb-5 text-sm leading-relaxed text-muted-foreground">' . e($a) . '</div></div></div>';
+            . '<div data-acc-panel class="hidden overflow-hidden"><div class="pb-5 text-sm leading-relaxed text-muted-foreground">' . faq_answer_html($a) . '</div></div></div>';
     }
     return $html . '</div>';
 }
@@ -66,7 +70,7 @@ function catalogue_head(?array $d, string $path): array
     }
     $schemas = [breadcrumb_schema($crumbs), $main];
     if ($d['faqs']) {
-        $schemas[] = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f['question'], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f['answer']]], $d['faqs'])];
+        $schemas[] = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f['question'], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => faq_answer_text($f['answer'])]], $d['faqs'])];
     }
     return [
         'title' => $title, 'description' => $desc, 'canonical' => $canonical, 'og' => $og,

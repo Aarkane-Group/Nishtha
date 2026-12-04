@@ -209,5 +209,7 @@ function serve_media(string $id): never
         readfile($file);
         exit;
     }
-    redirect(rtrim(cfg('legacy_media_base'), '/') . '/api/public/media/' . rawurlencode($id), 302);
+    http_response_code(404);
+    header('Content-Type: text/plain; charset=utf-8');
+    exit('Not found');
 }
