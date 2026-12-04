@@ -63,8 +63,9 @@ ob_start(); ?>
 
   <div class="mx-auto max-w-7xl px-4 pb-10 pt-20 sm:px-6 lg:pb-14 lg:pt-28">
     <div class="max-w-3xl">
-      <p data-hero-eyebrow class="eyebrow-dark"><?= e($slides[0]['eyebrow']) ?></p>
-      <h1 data-hero-title class="mt-6 text-4xl leading-[1.05] text-steel-foreground sm:text-6xl lg:text-7xl"><?= e($slides[0]['title']) ?></h1>
+      <?php /* One fixed H1 for search engines; the large headline below rotates with the slides, so it is not a heading. */ ?>
+      <h1 class="eyebrow-dark">Industrial Valve Manufacturer &amp; Supplier</h1>
+      <p data-hero-title class="mt-6 font-display text-4xl font-bold leading-[1.05] text-steel-foreground sm:text-6xl lg:text-7xl" style="letter-spacing:-0.035em;text-wrap:balance"><?= e($slides[0]['title']) ?></p>
       <p data-hero-text class="mt-7 max-w-2xl text-lg leading-relaxed text-steel-foreground/75 lg:text-xl"><?= e($slides[0]['text']) ?></p>
       <div class="mt-10 flex flex-wrap gap-3">
         <a href="<?= url('/contact') ?>" class="<?= BTN_PRIMARY_LG ?>">Request a quotation <?= icon('arrow-right') ?></a>

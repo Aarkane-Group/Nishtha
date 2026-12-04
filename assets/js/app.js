@@ -195,7 +195,8 @@
           d.classList.toggle('w-5', !on); d.classList.toggle('bg-steel-foreground/50', !on);
         });
         if (meta[active]) {
-          $('[data-hero-eyebrow]', hero).textContent = meta[active].eyebrow;
+          var eyebrow = $('[data-hero-eyebrow]', hero);
+          if (eyebrow) eyebrow.textContent = meta[active].eyebrow;
           $('[data-hero-title]', hero).textContent = meta[active].title;
           $('[data-hero-text]', hero).textContent = meta[active].text;
         }
