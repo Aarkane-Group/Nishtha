@@ -19,42 +19,33 @@ function admin_page_login(): void
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Team sign in | Nishtha Global</title><meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="<?= url('/favicon.ico') ?>" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="<?= url('/images/favicon-32x32.png') ?>"><link rel="icon" type="image/png" sizes="192x192" href="<?= url('/images/icon-192.png') ?>"><link rel="apple-touch-icon" href="<?= url('/images/apple-touch-icon.png') ?>">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&amp;family=Barlow:wght@400;500;600;700&amp;display=swap">
-<link rel="stylesheet" href="<?= url('/assets/css/app.css') ?>?v=<?= @filemtime(dirname(__DIR__, 2) . '/assets/css/app.css') ?>"></head>
-<body class="bg-background">
-<div class="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-  <div class="surface-steel relative isolate hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-14">
-    <img src="<?= url('/images/12.jpg') ?>" alt="" class="absolute inset-0 -z-20 h-full w-full object-cover opacity-30">
-    <div class="absolute inset-0 -z-10 bg-gradient-to-br from-steel via-steel/90 to-steel/60"></div>
-    <div class="bg-grid absolute inset-0 -z-10"></div>
-    <div class="glow-primary absolute -left-20 bottom-0 -z-10 size-[30rem]"></div>
-    <a href="<?= url('/') ?>" class="flex items-center gap-3"><img src="<?= url('/images/NG-Logo_White_Small.png') ?>" alt="" class="h-12 w-auto"><span class="font-display text-xl font-bold text-white"><?= e($s['name']) ?></span></a>
-    <div class="max-w-md">
-      <p class="eyebrow-dark">Admin panel</p>
-      <h2 class="mt-5 text-4xl leading-tight text-white">Manage products, enquiries and SEO in one place.</h2>
-      <ul class="mt-8 space-y-3 text-steel-foreground/75">
-        <?php foreach ([['package', 'Products, categories and mega menu'], ['inbox', 'Quote requests and contact enquiries'], ['search', 'SEO, redirects and analytics']] as [$ic, $t]): ?>
-        <li class="flex items-center gap-3"><span class="glass inline-flex size-9 items-center justify-center rounded-xl"><?= icon($ic, 'size-4 text-highlight') ?></span><?= e($t) ?></li>
-        <?php endforeach; ?>
-      </ul>
-    </div>
-    <p class="text-xs text-steel-foreground/50">&copy; <?= date('Y') ?> <?= e($s['legalName']) ?></p>
+<?= admin_styles() ?></head>
+<body class="adm adm-auth">
+<div class="adm-auth-side">
+  <a class="adm-brand" href="<?= url('/') ?>"><?= admin_brand() ?></a>
+  <div>
+    <h2>Manage products, enquiries and SEO in one place.</h2>
+    <ul>
+      <?php foreach ([['package', 'Products, categories and mega menu'], ['inbox', 'Quote requests and contact enquiries'], ['search', 'SEO, redirects and analytics']] as [$ic, $t]): ?>
+      <li><?= icon($ic) . e($t) ?></li>
+      <?php endforeach; ?>
+    </ul>
   </div>
-  <div class="flex items-center justify-center px-5 py-12">
-    <form method="post" class="w-full max-w-sm">
-      <a href="<?= url('/') ?>" class="lg:hidden"><img src="<?= e(url($s['logo'])) ?>" alt="<?= e($s['name']) ?>" class="h-11 w-auto"></a>
-      <span class="mt-8 hidden size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary/70 text-white shadow-glow lg:inline-flex"><?= icon('lock', 'size-5') ?></span>
-      <h1 class="mt-6 text-3xl">Welcome back</h1>
-      <p class="mt-2 text-sm text-muted-foreground">Sign in to the <?= e($s['name']) ?> team dashboard.</p>
-      <?php if ($error): ?><p class="mt-6 flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive" role="alert"><?= icon('alert-triangle', 'size-4 shrink-0') ?><?= e($error) ?></p><?php endif; ?>
-      <label class="mt-8 block text-sm font-semibold">Email<input name="email" type="email" required autocomplete="username" value="<?= e($_POST['email'] ?? '') ?>" placeholder="you@company.com" class="<?= A_INPUT ?> font-normal"></label>
-      <label class="mt-5 block text-sm font-semibold">Password<input name="password" type="password" required minlength="8" autocomplete="current-password" placeholder="••••••••" class="<?= A_INPUT ?> font-normal"></label>
-      <button class="<?= A_BTN ?> mt-8 h-12 w-full">Sign in <?= icon('arrow-right') ?></button>
-      <p class="mt-6 text-center text-xs text-muted-foreground">Team accounts are created by an administrator under Admin Users.</p>
-      <a href="<?= url('/') ?>" class="mt-8 flex items-center justify-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary"><?= icon('arrow-left', 'size-4') ?> Back to website</a>
-    </form>
-  </div>
-</div></body></html>
+  <p>&copy; <?= date('Y') ?> <?= e($s['legalName']) ?></p>
+</div>
+<main class="adm-auth-main">
+  <form method="post">
+    <a class="adm-brand" href="<?= url('/') ?>"><?= admin_brand() ?></a>
+    <h1>Welcome back</h1>
+    <p class="adm-hint">Sign in to the <?= e($s['name']) ?> team dashboard.</p>
+    <?php if ($error): ?><p class="adm-err" role="alert"><?= icon('alert-triangle') . e($error) ?></p><?php endif; ?>
+    <label>Email<input name="email" type="email" required autocomplete="username" value="<?= e($_POST['email'] ?? '') ?>" placeholder="you@company.com" class="<?= A_INPUT ?>"></label>
+    <label>Password<input name="password" type="password" required minlength="8" autocomplete="current-password" class="<?= A_INPUT ?>"></label>
+    <button class="<?= A_BTN ?>">Sign in <?= icon('arrow-right') ?></button>
+    <p class="adm-hint">Team accounts are created by an administrator under Admin Users.</p>
+    <a class="adm-back" href="<?= url('/') ?>"><?= icon('arrow-left') ?> Back to website</a>
+  </form>
+</main></body></html>
 <?php
     exit;
 }
@@ -103,9 +94,8 @@ function admin_page_dashboard(): void
     foreach ([['Google Analytics', 'https://analytics.google.com/', 'chart-column'], ['Microsoft Clarity', 'https://clarity.microsoft.com/', 'mouse-pointer-click'], ['Search Console', 'https://search.google.com/search-console', 'trending-up']] as [$l, $u, $ic]) {
         $ext .= '<a class="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm font-semibold transition-colors hover:border-primary/40 hover:text-primary" href="' . $u . '" target="_blank" rel="noreferrer"><span class="flex items-center gap-3">' . icon($ic, 'size-4 text-muted-foreground') . $l . '</span>' . icon('external-link', 'size-4 text-muted-foreground') . '</a>';
     }
-    $hero = '<div class="surface-steel relative isolate mb-8 overflow-hidden rounded-3xl p-6 sm:p-8"><div class="bg-grid absolute inset-0 -z-10"></div><div class="glow-primary absolute -right-20 -top-20 -z-10 size-80"></div><div class="glow-amber absolute -bottom-24 left-1/3 -z-10 size-64 opacity-60"></div>'
-        . '<div class="flex flex-wrap items-center justify-between gap-6"><div><p class="text-sm text-steel-foreground/60">' . e(date('l, j F Y')) . '</p><h1 class="mt-1 text-3xl text-white sm:text-4xl">' . $greet . '</h1><p class="mt-2 text-steel-foreground/70">Here is what is happening on ' . e(site()['name']) . ' today.</p></div>'
-        . '<div class="flex flex-wrap gap-2"><a href="' . url('/admin/blog?new=1') . '" class="' . A_BTN . '">' . icon('plus') . 'New post</a><a href="' . url('/admin/products?new=type') . '" class="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/20">' . icon('package', 'size-4') . 'New product</a></div></div></div>';
+    $hero = '<div class="adm-hero"><div><p>' . e(date('l, j F Y')) . '</p><h1>' . $greet . '</h1><p>Here is what is happening on ' . e(site()['name']) . ' today.</p></div>'
+        . '<div><a href="' . url('/admin/blog?new=1') . '">' . icon('plus') . 'New post</a><a href="' . url('/admin/products?new=type') . '">' . icon('package') . 'New product</a></div></div>';
     $body = $hero . $stats . '<div class="mt-4">' . $clicks . '</div>'
         . '<div class="mt-8 grid items-start gap-6 lg:grid-cols-3"><div class="space-y-6 lg:col-span-2">'
         . a_card('Recent enquiries', $leads ? '<ul class="-mx-2 space-y-1">' . $li . '</ul>' : a_empty('inbox', 'No enquiries yet', 'Form submissions from the website will appear here.'), '<a href="' . url('/admin/enquiries') . '" class="inline-flex items-center gap-1 text-sm font-semibold text-primary">View all ' . icon('arrow-right', 'size-4') . '</a>', 'inbox')

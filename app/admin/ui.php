@@ -44,85 +44,92 @@ function admin_initials(string $email): string
     return strtoupper(substr($parts[0], 0, 1) . substr($parts[1] ?? ($parts[0][1] ?? ''), 0, 1));
 }
 
+/** Stylesheets for the admin: the site's utility classes, then the admin look on top. */
+function admin_styles(): string
+{
+    $css = '';
+    foreach (['app', 'admin'] as $f) {
+        $css .= '<link rel="stylesheet" href="' . url("/assets/css/$f.css") . '?v=' . @filemtime(dirname(__DIR__, 2) . "/assets/css/$f.css") . '">';
+    }
+    return $css;
+}
+
+function admin_brand(): string
+{
+    return '<span class="adm-mark"><img src="' . url('/images/icon-192.png') . '" alt="" width="36" height="36"></span><span class="adm-brand-t">' . e(site()['name']) . '<small>Website admin</small></span>';
+}
+
 function admin_render(string $title, string $body): void
 {
     $a = admin_auth();
     $email = (string) ($a['email'] ?? '');
     $role = is_admin_user() ? 'Administrator' : 'Read only';
     $nav = '';
+    $titleIcon = 'file-text';
+    $section = null;
+    $new = db_count('leads', 'status=eq.new');
+    $newBadge = '<b data-new-leads' . ($new ? '' : ' class="hidden"') . '>' . $new . '</b>';
     foreach (admin_nav() as [$group, $items]) {
-        $nav .= '<div><p class="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-steel-foreground/40">' . e($group) . '</p><div class="space-y-0.5">';
+        $nav .= '<p>' . e($group) . '</p>';
         foreach ($items as $item) {
             [$label, $to, $ic] = $item;
             $active = admin_nav_active($to);
-            $badge = '';
-            if (($item[3] ?? '') === 'new-leads') {
-                $n = db_count('leads', 'status=eq.new');
-                $badge = '<span data-new-leads class="ml-auto min-w-5 rounded-full bg-highlight px-1.5 py-px text-center text-[11px] font-bold text-steel' . ($n ? '' : ' hidden') . '">' . $n . '</span>';
+            if ($active) {
+                $titleIcon = $ic;
+                $section = [$label, $to];
             }
-            $nav .= '<a href="' . url($to) . '"' . ($active ? ' aria-current="page"' : '') . ' class="group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors '
-                . ($active ? 'bg-white/10 text-white' : 'text-steel-foreground/65 hover:bg-white/5 hover:text-white') . '">'
-                . ($active ? '<span class="absolute -left-3 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-highlight"></span>' : '')
-                . icon($ic, 'size-[18px] shrink-0 ' . ($active ? 'text-highlight' : 'text-steel-foreground/50 group-hover:text-steel-foreground/80')) . e($label) . $badge . '</a>';
+            $nav .= '<a href="' . url($to) . '" title="' . e($label) . '"' . ($active ? ' aria-current="page"' : '') . '>' . icon($ic) . '<span>' . e($label) . '</span>' . (($item[3] ?? '') === 'new-leads' ? $newBadge : '') . '</a>';
         }
-        $nav .= '</div></div>';
     }
+    $crumb = request_path() === '/admin' ? '' : '<nav class="adm-crumb" aria-label="Breadcrumb"><a href="' . url('/admin') . '">Home</a>' . ($section && $section[0] !== $title ? '<i>/</i><a href="' . url($section[1]) . '">' . e($section[0]) . '</a>' : '') . '<i>/</i><span>' . e($title) . '</span></nav>';
     $f = flash();
     $flash = $f ? '<div data-flash class="mb-6 flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-sm shadow-panel transition-opacity duration-500 '
         . ($f[1] === 'ok' ? 'border-success/30 bg-card' : 'border-destructive/30 bg-destructive/5 text-destructive') . '" role="status">'
         . '<span class="inline-flex size-6 shrink-0 items-center justify-center rounded-full ' . ($f[1] === 'ok' ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive') . '">' . icon($f[1] === 'ok' ? 'check' : 'alert-triangle', 'size-3.5') . '</span>'
         . '<p class="flex-1 pt-0.5 font-medium">' . e($f[0]) . '</p><button type="button" data-flash-close class="text-muted-foreground hover:text-foreground" aria-label="Dismiss">' . icon('x', 'size-4') . '</button></div>' : '';
     $warn = is_admin_user() ? '' : '<div class="mb-6 flex items-start gap-3 rounded-2xl border border-highlight/40 bg-highlight/10 px-4 py-3.5 text-sm">' . icon('lock', 'mt-0.5 size-4 shrink-0 text-highlight-foreground') . '<p>Your account does not have the <strong>admin</strong> role, so changes will not be saved. Ask an administrator to grant access.</p></div>';
-    $initials = admin_initials($email ?: 'admin');
+    $who = '<span class="adm-av" aria-hidden="true">' . e(admin_initials($email ?: 'admin')) . '</span><span class="adm-who-t">' . e(ucfirst(strtok($email ?: 'admin', '@'))) . '<small>' . e($role) . '</small></span>';
+    $signOut = '<form method="post" action="' . url('/auth/logout') . '"><input type="hidden" name="_csrf" value="' . e(csrf_token()) . '"><button title="Sign out">' . icon('log-out') . '<span>Sign out</span></button></form>';
     ?><!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?> | Admin | Nishtha Global</title><meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="<?= url('/favicon.ico') ?>" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="<?= url('/images/favicon-32x32.png') ?>"><link rel="icon" type="image/png" sizes="192x192" href="<?= url('/images/icon-192.png') ?>"><link rel="apple-touch-icon" href="<?= url('/images/apple-touch-icon.png') ?>">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&amp;family=Barlow:wght@400;500;600;700&amp;display=swap">
-<link rel="stylesheet" href="<?= url('/assets/css/app.css') ?>?v=<?= @filemtime(dirname(__DIR__, 2) . '/assets/css/app.css') ?>">
-</head><body class="bg-muted/50">
-<div class="flex min-h-screen w-full">
-  <aside data-admin-sidebar class="surface-steel fixed inset-y-0 left-0 z-50 flex w-72 -translate-x-full flex-col overflow-hidden transition-transform duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0">
-    <div class="bg-grid pointer-events-none absolute inset-0 opacity-40"></div>
-    <div class="glow-primary pointer-events-none absolute -left-24 -top-24 size-72 opacity-60"></div>
-    <div class="relative flex items-center gap-3 px-6 pb-6 pt-6">
-      <img src="<?= url('/images/NG-Logo_White_Small.png') ?>" alt="" class="h-10 w-auto">
-      <div class="min-w-0"><p class="truncate font-display text-base font-bold text-white">Nishtha Global</p><p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-highlight">Admin panel</p></div>
-      <button type="button" data-admin-close class="ml-auto inline-flex size-8 items-center justify-center rounded-lg text-steel-foreground/70 hover:bg-white/10 lg:hidden" aria-label="Close menu"><?= icon('x', 'size-4') ?></button>
+<?= admin_styles() ?>
+</head><body class="adm<?= ($_COOKIE['ng_nav'] ?? '') === '1' ? ' is-mini' : '' ?>">
+<aside data-admin-sidebar id="adm-side">
+  <a class="adm-brand" href="<?= url('/admin') ?>"><?= admin_brand() ?></a>
+  <nav aria-label="Admin"><?= $nav ?></nav>
+  <div class="adm-side-f"><div class="adm-who" title="<?= e($email) ?>"><?= $who ?></div><?= $signOut ?></div>
+</aside>
+<div data-admin-overlay class="adm-veil"></div>
+<div class="adm-body">
+  <header>
+    <button type="button" data-admin-toggle class="adm-tb" aria-controls="adm-side" aria-label="Open or collapse the menu"><?= icon('menu') ?></button>
+    <span class="adm-t-ic"><?= icon($titleIcon) ?></span><p class="adm-t"><?= e($title) ?></p>
+    <div class="adm-tools">
+      <a class="adm-tb" href="<?= url('/') ?>" target="_blank" rel="noopener" title="View website" aria-label="View website"><?= icon('external-link') ?></a>
+      <a class="adm-tb" href="<?= url('/admin/enquiries?status=new') ?>" title="New enquiries" aria-label="New enquiries"><?= icon('bell') . $newBadge ?></a>
+      <details class="adm-pm"><summary aria-label="Profile menu"><?= $who . icon('chevron-down') ?></summary><div>
+        <p><?= e($email) ?></p><a href="<?= url('/admin/s/users') ?>"><?= icon('users') ?>Admin users</a><a href="<?= url('/admin/s/general') ?>"><?= icon('sliders') ?>General settings</a><?= $signOut ?>
+      </div></details>
     </div>
-    <nav class="no-scrollbar relative flex-1 space-y-6 overflow-y-auto px-6 pb-6" aria-label="Admin"><?= $nav ?></nav>
-    <div class="relative m-4 rounded-2xl border border-white/10 bg-white/5 p-4">
-      <div class="flex items-center gap-3">
-        <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-highlight font-display text-sm font-bold text-white"><?= e($initials) ?></span>
-        <div class="min-w-0"><p class="truncate text-sm font-semibold text-white"><?= e($email) ?></p><p class="text-xs text-steel-foreground/55"><?= e($role) ?></p></div>
-      </div>
-      <form method="post" action="<?= url('/auth/logout') ?>" class="mt-3"><input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>"><button class="flex w-full items-center justify-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20"><?= icon('log-out', 'size-4') ?> Sign out</button></form>
-    </div>
-  </aside>
-  <div data-admin-overlay class="fixed inset-0 z-40 hidden bg-steel/60 backdrop-blur-sm lg:hidden"></div>
-  <div class="flex min-w-0 flex-1 flex-col">
-    <header class="glass-light sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/70 px-4 sm:px-8">
-      <button type="button" data-admin-open class="inline-flex size-10 items-center justify-center rounded-xl border border-border bg-card lg:hidden" aria-label="Open menu"><?= icon('menu', 'size-5') ?></button>
-      <nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-        <a href="<?= url('/admin') ?>" class="hidden hover:text-foreground sm:inline">Admin</a><span class="hidden sm:inline"><?= icon('chevron-right', 'size-3.5') ?></span><span class="truncate font-semibold text-foreground"><?= e($title) ?></span>
-      </nav>
-      <div class="ml-auto flex items-center gap-2">
-        <a href="<?= url('/') ?>" target="_blank" rel="noopener" class="<?= A_BTN_OUT ?> !px-3 sm:!px-4"><?= icon('external-link') ?><span class="hidden sm:inline">View website</span></a>
-        <span class="hidden size-10 items-center justify-center rounded-full bg-gradient-to-br from-primary to-highlight font-display text-sm font-bold text-white sm:inline-flex" title="<?= e($email) ?>"><?= e($initials) ?></span>
-      </div>
-    </header>
-    <main class="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8"><div class="mx-auto max-w-7xl"><?= $flash . $warn . $body ?></div></main>
-  </div>
+  </header>
+  <main><?= $crumb . $flash . $warn . $body ?></main>
+  <footer>&copy; <?= date('Y') ?> <?= e(site()['legalName']) ?> &middot; Website admin</footer>
 </div>
 <script>
 (function () {
   document.addEventListener('submit', function (e) { var m = e.target.getAttribute('data-confirm'); if (m && !confirm(m)) e.preventDefault(); });
-  var sb = document.querySelector('[data-admin-sidebar]'), ov = document.querySelector('[data-admin-overlay]');
-  function setOpen(o) { sb.classList.toggle('-translate-x-full', !o); ov.classList.toggle('hidden', !o); }
-  document.querySelectorAll('[data-admin-open]').forEach(function (b) { b.addEventListener('click', function () { setOpen(true); }); });
-  document.querySelectorAll('[data-admin-close]').forEach(function (b) { b.addEventListener('click', function () { setOpen(false); }); });
-  if (ov) ov.addEventListener('click', function () { setOpen(false); });
+  // Sidebar: collapses on desktop (remembered), slides in on phones and tablets.
+  var root = document.body, wide = window.matchMedia('(min-width: 1024px)'), pm = document.querySelector('.adm-pm');
+  document.querySelector('[data-admin-toggle]').addEventListener('click', function () {
+    if (!wide.matches) { root.classList.toggle('is-open'); return; }
+    document.cookie = 'ng_nav=' + (root.classList.toggle('is-mini') ? 1 : 0) + ';path=/;max-age=31536000;samesite=strict';
+  });
+  document.querySelector('[data-admin-overlay]').addEventListener('click', function () { root.classList.remove('is-open'); });
+  document.addEventListener('click', function (e) { if (!pm.contains(e.target)) pm.open = false; });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { pm.open = false; root.classList.remove('is-open'); } });
   document.addEventListener('click', function (e) {
     var c = e.target.closest('[data-copy]');
     if (c) {
@@ -134,11 +141,11 @@ function admin_render(string $title, string $body): void
     if (x) x.closest('[data-flash]').remove();
   });
   // Live new-enquiry counter: sidebar badge, tab title and a toast when a new one arrives.
-  var badge = document.querySelector('[data-new-leads]'), baseTitle = document.title;
+  var badges = document.querySelectorAll('[data-new-leads]'), badge = badges[0], baseTitle = document.title;
   var last = badge ? parseInt(badge.textContent, 10) || 0 : 0;
   function showCount(n) {
     if (!badge) return;
-    badge.textContent = n; badge.classList.toggle('hidden', !n);
+    badges.forEach(function (b) { b.textContent = n; b.classList.toggle('hidden', !n); });
     document.title = (n ? '(' + n + ') ' : '') + baseTitle;
   }
   function toast(n) {
@@ -171,7 +178,7 @@ function admin_render(string $title, string $body): void
 /** Page heading with optional icon chip and action buttons. */
 function a_title(string $title, string $intro = '', string $action = '', string $ic = ''): string
 {
-    return '<div class="mb-8 flex flex-wrap items-center justify-between gap-4"><div class="flex items-center gap-4">'
+    return '<div class="adm-title mb-8 flex flex-wrap items-center justify-between gap-4"><div class="flex items-center gap-4">'
         . ($ic ? '<span class="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-glow">' . icon($ic, 'size-5') . '</span>' : '')
         . '<div><h1 class="text-2xl leading-tight sm:text-3xl">' . e($title) . '</h1>' . ($intro ? '<p class="mt-1 text-sm text-muted-foreground">' . e($intro) . '</p>' : '') . '</div></div>'
         . ($action ? '<div class="flex flex-wrap items-center gap-2">' . $action . '</div>' : '') . '</div>';
@@ -269,10 +276,8 @@ function a_tabs(array $tabs): string
 /** Stat tile for the dashboard. */
 function a_stat(string $label, $value, string $ic, string $tone = 'primary', string $href = ''): string
 {
-    $chip = ['primary' => 'from-primary to-primary/70', 'success' => 'from-success to-success/70', 'warn' => 'from-highlight to-highlight/70', 'steel' => 'from-steel to-steel/80'][$tone] ?? 'from-primary to-primary/70';
-    $inner = '<div class="flex items-start justify-between gap-3"><div><p class="text-sm text-muted-foreground">' . e($label) . '</p><p class="mt-2 font-display text-3xl font-bold">' . e((string) $value) . '</p></div>'
-        . '<span class="inline-flex size-11 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-panel ' . $chip . '">' . icon($ic, 'size-5') . '</span></div>';
-    return $href ? '<a href="' . url($href) . '" class="card-modern block p-5">' . $inner . '</a>' : '<div class="card-modern p-5">' . $inner . '</div>';
+    $inner = '<span class="adm-stat-ic t-' . e($tone) . '">' . icon($ic) . '</span><span><strong>' . e((string) $value) . '</strong><small>' . e($label) . '</small></span>';
+    return $href ? '<a href="' . url($href) . '" class="adm-stat">' . $inner . '</a>' : '<div class="adm-stat">' . $inner . '</div>';
 }
 
 function f_csrf(): string
