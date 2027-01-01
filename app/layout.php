@@ -122,6 +122,7 @@ function site_header(): string
           <a href="<?= e($s['phoneHref']) ?>" data-track="call_click" data-label="topbar" class="inline-flex items-center gap-1.5 transition-colors hover:text-steel-foreground"><?= icon('phone', 'size-3.5') ?><?= e($s['phone']) ?></a>
           <a href="<?= e($s['emailHref']) ?>" data-track="email_click" data-label="topbar" class="inline-flex items-center gap-1.5 transition-colors hover:text-steel-foreground"><?= icon('mail', 'size-3.5') ?><?= e($s['email']) ?></a>
           <a href="<?= e($s['whatsappHref']) ?>" target="_blank" rel="noreferrer" data-track="whatsapp_click" data-label="topbar" class="inline-flex items-center gap-1.5 transition-colors hover:text-steel-foreground"><?= icon('message-circle', 'size-3.5') ?>WhatsApp</a>
+          <a href="<?= e($s['linkedinHref']) ?>" target="_blank" rel="noopener noreferrer" data-track="linkedin_click" data-label="topbar" class="inline-flex items-center gap-1.5 transition-colors hover:text-steel-foreground"><?= icon('linkedin', 'size-3.5') ?>LinkedIn</a>
         </div>
       </div>
     </div>
@@ -189,6 +190,7 @@ function site_footer(): string
             <a href="<?= e($s['phoneHref']) ?>" data-track="call_click" data-label="footer-icon" aria-label="Call" class="glass inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-white/15"><?= icon('phone', 'size-4') ?></a>
             <a href="<?= e($s['whatsappHref']) ?>" target="_blank" rel="noreferrer" data-track="whatsapp_click" data-label="footer-icon" aria-label="WhatsApp" class="glass inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-white/15"><?= icon('message-circle', 'size-4') ?></a>
             <a href="<?= e($s['emailHref']) ?>" data-track="email_click" data-label="footer-icon" aria-label="Email" class="glass inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-white/15"><?= icon('mail', 'size-4') ?></a>
+            <a href="<?= e($s['linkedinHref']) ?>" target="_blank" rel="noopener noreferrer" data-track="linkedin_click" data-label="footer-icon" aria-label="LinkedIn" class="glass inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-white/15"><?= icon('linkedin', 'size-4') ?></a>
           </div>
         </div>
         <div class="lg:col-span-2">
@@ -216,6 +218,7 @@ function site_footer(): string
             <li><a href="<?= e($s['phoneHref']) ?>" data-track="call_click" data-label="footer" class="inline-flex items-center gap-2.5 transition-colors hover:text-steel-foreground"><?= icon('phone', 'size-4 text-highlight') ?> <?= e($s['phone']) ?></a></li>
             <li><a href="<?= e($s['whatsappHref']) ?>" target="_blank" rel="noreferrer" data-track="whatsapp_click" data-label="footer" class="inline-flex items-center gap-2.5 transition-colors hover:text-steel-foreground"><?= icon('message-circle', 'size-4 text-highlight') ?> WhatsApp</a></li>
             <li><a href="<?= e($s['emailHref']) ?>" data-track="email_click" data-label="footer" class="inline-flex items-center gap-2.5 transition-colors hover:text-steel-foreground"><?= icon('mail', 'size-4 text-highlight') ?> <?= e($s['email']) ?></a></li>
+            <li><a href="<?= e($s['linkedinHref']) ?>" target="_blank" rel="noopener noreferrer" data-track="linkedin_click" data-label="footer" class="inline-flex items-center gap-2.5 transition-colors hover:text-steel-foreground"><?= icon('linkedin', 'size-4 text-highlight') ?> LinkedIn</a></li>
             <li class="flex items-start gap-2.5"><?= icon('map-pin', 'mt-0.5 size-4 shrink-0 text-highlight') ?> <span><?= e($s['address']) ?></span></li>
           </ul>
         </div>
@@ -252,7 +255,7 @@ function site_schema(): array
     if (!empty($seo['opening_hours'])) {
         $org['openingHours'] = array_values($seo['opening_hours']);
     }
-    $sameAs = array_values(array_filter($seo['same_as'] ?? [], fn($u) => is_string($u) && preg_match('#^https://#', $u)));
+    $sameAs = array_values(array_filter(array_unique([$s['linkedinHref'], ...($seo['same_as'] ?? [])]), fn($u) => is_string($u) && preg_match('#^https://#', $u)));
     if ($sameAs) {
         $org['sameAs'] = $sameAs;
     }
@@ -403,6 +406,12 @@ function contact_strip(string $source): string
         <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-highlight/15"><?= icon('mail', 'h-5 w-5 text-highlight') ?></span>
         <span class="min-w-0"><span class="block text-xs uppercase tracking-wider text-muted-foreground">Email</span><span class="block text-sm font-semibold break-all"><?= e($s['email']) ?></span></span>
       </a>
+      <?php if ($source === 'contact'): ?>
+      <a href="<?= e($s['linkedinHref']) ?>" target="_blank" rel="noopener noreferrer" data-track="linkedin_click" data-label="contact" class="card-modern flex items-center gap-3 p-4 sm:col-span-2">
+        <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10"><?= icon('linkedin', 'h-5 w-5 text-primary') ?></span>
+        <span><span class="block text-xs uppercase tracking-wider text-muted-foreground">LinkedIn</span><span class="block text-sm font-semibold">Follow <?= e($s['name']) ?></span></span>
+      </a>
+      <?php endif; ?>
     </div>
     <?php return ob_get_clean();
 }

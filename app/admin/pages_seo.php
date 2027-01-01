@@ -319,6 +319,43 @@ function admin_page_seo_overview(): void
     admin_render('SEO Overview', $body);
 }
 
+/** GET /admin/site-files — read-only view of the generated sitemap.xml and llms.txt, exactly as served. */
+function admin_page_site_files(): void
+{
+    $self = '/admin/site-files';
+    $isLlms = ($_GET['file'] ?? '') === 'llms';
+    $file = $isLlms ? '/llms.txt' : '/sitemap.xml';
+    $entries = sitemap_public_entries();
+    $content = $isLlms ? llms_txt() : sitemap_xml($entries);
+    $origin = site()['url'];
+
+    $tabs = a_tabs([
+        ['sitemap.xml', url($self), !$isLlms, count($entries)],
+        ['llms.txt', url($self . '?file=llms'), $isLlms, null],
+    ]);
+    $copy = '<button type="button" data-copy="' . e($content) . '" class="' . A_BTN_OUT . '">' . icon('copy') . '<span data-copy-label>Copy</span></button>';
+    $raw = a_card('Full content of ' . ltrim($file, '/'),
+        '<pre class="max-h-[70vh] overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-muted/60 p-4 text-xs leading-relaxed">' . e($content) . '</pre>', $copy, 'code');
+
+    $table = '';
+    if (!$isLlms) {
+        $tr = '';
+        foreach ($entries as $path => [$lastmod, $imgs]) {
+            $t = $lastmod ? strtotime($lastmod) : false;
+            $tr .= '<tr><td><a href="' . e(url($path)) . '" target="_blank" rel="noopener" class="break-all font-semibold hover:text-primary">' . e($origin . $path) . '</a></td>'
+                . '<td class="whitespace-nowrap text-muted-foreground">' . ($t ? date('j M Y', $t) : '—') . '</td>'
+                . '<td class="text-muted-foreground">' . count(array_filter($imgs, fn($i) => abs_url($i[0]))) . '</td></tr>';
+        }
+        $table = '<div class="mb-6">' . a_table(['Page', 'Last updated', 'Images'], $tr, a_empty('list', 'No pages in the sitemap')) . '</div>';
+    }
+    $note = $isLlms
+        ? 'Read by AI assistants such as ChatGPT, Claude and Perplexity. Built automatically from your company details, products, services and blog posts.'
+        : 'Read by Google and other search engines. Built automatically from your pages, products and blog posts; pages set to noindex are left out.';
+    admin_render('Sitemap & llms.txt', a_title('Sitemap & llms.txt', 'What search engines and AI assistants see right now. Both files update themselves.',
+        '<a href="' . url($file) . '" target="_blank" rel="noopener" class="' . A_BTN_OUT . '">' . icon('external-link') . 'Open ' . ltrim($file, '/') . '</a>', 'list')
+        . '<div class="mb-4">' . $tabs . '</div><p class="mb-6 text-sm text-muted-foreground">' . $note . '</p>' . $table . $raw);
+}
+
 function seo_row_id(string $path): string
 {
     return 'p-' . substr(md5($path), 0, 10);

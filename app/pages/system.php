@@ -161,32 +161,41 @@ function sitemap_entries(): array
     return $entries;
 }
 
-function handle_sitemap(): void
+/** Sitemap entries minus the pages set to noindex in SEO Overrides. */
+function sitemap_public_entries(): array
 {
-    $origin = site()['url'];
     $overrides = [];
     foreach (db_get('page_seo?select=path,noindex&limit=1000') as $r) {
         $overrides[$r['path']] = !empty($r['noindex']);
     }
-    $entries = sitemap_entries();
-    header('Content-Type: application/xml; charset=utf-8');
-    echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
+    return array_filter(sitemap_entries(), fn($path) => empty($overrides[$path]), ARRAY_FILTER_USE_KEY);
+}
+
+/** The sitemap.xml document (also shown in the admin). */
+function sitemap_xml(array $entries): string
+{
+    $origin = site()['url'];
+    $out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
     foreach ($entries as $path => [$lastmod, $imgs]) {
-        if (!empty($overrides[$path])) {
-            continue;
-        }
-        echo '<url><loc>' . e($origin . ($path === '/' ? '/' : $path)) . '</loc>';
+        $out .= '<url><loc>' . e($origin . ($path === '/' ? '/' : $path)) . '</loc>';
         if ($lastmod && ($t = strtotime($lastmod))) {
-            echo '<lastmod>' . date('Y-m-d', $t) . '</lastmod>';
+            $out .= '<lastmod>' . date('Y-m-d', $t) . '</lastmod>';
         }
         foreach ($imgs as [$src, $caption]) {
             if ($abs = abs_url($src)) {
-                echo '<image:image><image:loc>' . e($abs) . '</image:loc></image:image>';
+                $out .= '<image:image><image:loc>' . e($abs) . '</image:loc></image:image>';
             }
         }
-        echo "</url>\n";
+        $out .= "</url>\n";
     }
-    echo '</urlset>';
+    return $out . '</urlset>';
+}
+
+function handle_sitemap(): void
+{
+    $xml = sitemap_xml(sitemap_public_entries());
+    header('Content-Type: application/xml; charset=utf-8');
+    echo $xml;
 }
 
 function handle_robots(): void
@@ -202,7 +211,7 @@ function handle_robots(): void
  * /llms.txt (https://llmstxt.org): a plain Markdown map of the site for AI assistants and answer engines.
  * Built live from the catalogue, services and blog so it never goes stale. Only indexable pages are listed.
  */
-function handle_llms(): void
+function llms_txt(): string
 {
     $s = site();
     $base = $s['url'];
@@ -219,6 +228,7 @@ function handle_llms(): void
     $out .= '- Serves: ' . (cfg('seo', [])['area_served'] ?? 'Worldwide') . "; Oil & Gas, Refineries, Petrochemical, Chemical, Power, Steel, Water and process industries\n";
     $out .= '- Phone / WhatsApp: ' . $s['phone'] . "\n";
     $out .= '- Email: ' . $s['email'] . "\n";
+    $out .= '- LinkedIn: ' . $s['linkedinHref'] . "\n";
     $out .= '- Enquiries and quotations: ' . $base . "/contact\n\n";
 
     $cg = get_catalogue();
@@ -258,6 +268,12 @@ function handle_llms(): void
     $out .= "\n## Optional\n\n";
     $out .= '- [Sitemap](' . $base . "/sitemap.xml): every public page\n";
 
+    return $out;
+}
+
+function handle_llms(): void
+{
+    $out = llms_txt();
     header('Content-Type: text/plain; charset=utf-8');
     header('Cache-Control: public, max-age=3600');
     echo $out;

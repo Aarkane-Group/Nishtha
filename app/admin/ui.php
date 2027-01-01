@@ -13,7 +13,7 @@ function admin_nav(): array
         ['Content', [['Blog Posts', '/admin/blog', 'file-text'], ['Media Library', '/admin/s/media', 'image']]],
         ['Products', [['All Products', '/admin/products', 'package'], ['Product Categories', '/admin/products?view=categories', 'folder'], ['Mega Menu', '/admin/s/mega-menu', 'list']]],
         ['Sales', [['Enquiries', '/admin/enquiries', 'inbox', 'new-leads'], ['Leads & Conversions', '/admin/leads', 'trending-up']]],
-        ['SEO & Marketing', [['SEO Overview', '/admin/seo-overview', 'file-check'], ['SEO Overrides', '/admin/seo', 'search'], ['Integrations', '/admin/integrations', 'chart-column'], ['Structured Data', '/admin/s/structured-data', 'code']]],
+        ['SEO & Marketing', [['SEO Overview', '/admin/seo-overview', 'file-check'], ['SEO Overrides', '/admin/seo', 'search'], ['Integrations', '/admin/integrations', 'chart-column'], ['Structured Data', '/admin/s/structured-data', 'code'], ['Sitemap & llms.txt', '/admin/site-files', 'list']]],
         ['Website', [['Homepage Sections', '/admin/s/homepage', 'house'], ['Global Settings', '/admin/s/global-settings', 'globe']]],
         ['System', [['Admin Users', '/admin/s/users', 'users'], ['General Settings', '/admin/s/general', 'sliders']]],
     ];
@@ -91,7 +91,7 @@ function admin_render(string $title, string $body): void
       <div class="min-w-0"><p class="truncate font-display text-base font-bold text-white">Nishtha Global</p><p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-highlight">Admin panel</p></div>
       <button type="button" data-admin-close class="ml-auto inline-flex size-8 items-center justify-center rounded-lg text-steel-foreground/70 hover:bg-white/10 lg:hidden" aria-label="Close menu"><?= icon('x', 'size-4') ?></button>
     </div>
-    <nav class="relative flex-1 space-y-6 overflow-y-auto px-6 pb-6" aria-label="Admin"><?= $nav ?></nav>
+    <nav class="no-scrollbar relative flex-1 space-y-6 overflow-y-auto px-6 pb-6" aria-label="Admin"><?= $nav ?></nav>
     <div class="relative m-4 rounded-2xl border border-white/10 bg-white/5 p-4">
       <div class="flex items-center gap-3">
         <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-highlight font-display text-sm font-bold text-white"><?= e($initials) ?></span>

@@ -17,6 +17,7 @@ return [
         'phone'        => '+91 95588 98767',
         'whatsappHref' => 'https://wa.me/919558898767',
         'email'        => 'ketan@nishthaglobal.com',
+        'linkedinHref' => 'https://in.linkedin.com/company/nishtha-global',
     ],
 
     // MySQL database (XAMPP defaults). Create it with: php database/install.php
@@ -42,7 +43,7 @@ return [
         // Optional: fill these in to strengthen local SEO (LocalBusiness structured data).
         'geo'              => null,   // e.g. ['lat' => 22.3352, 'lng' => 73.1717]
         'opening_hours'    => [],     // e.g. ['Mo-Fr 09:30-18:30', 'Sa 09:30-14:00']
-        'same_as'          => [],     // social / directory profile URLs, e.g. LinkedIn, IndiaMART, Google Business Profile
+        'same_as'          => [],     // more social / directory profile URLs (LinkedIn is added from site.linkedinHref), e.g. IndiaMART, Google Business Profile
         'area_served'      => 'Worldwide',
     ],
 
