@@ -21,7 +21,16 @@ foreach (array_slice($argv, 1) as $a) {
 // 1. database + schema
 $c = cfg('db');
 $root = new PDO(sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $c['host'], $c['port'] ?? 3306), $c['user'], $c['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-foreach (array_filter(array_map('trim', explode(";\n", file_get_contents(__DIR__ . '/schema.sql')))) as $stmt) {
+$dbName = '`' . str_replace('`', '``', $c['name']) . '`';
+try {
+    $root->exec("USE $dbName");
+} catch (PDOException $e) {
+    // Not there yet. On shared hosting, create it in the control panel first: the login may not create databases.
+    $root->exec("CREATE DATABASE $dbName CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $root->exec("USE $dbName");
+}
+// Split on ";" at a line end, with Unix or Windows line endings.
+foreach (array_filter(array_map('trim', preg_split('/;\r?\n/', file_get_contents(__DIR__ . '/schema.sql')))) as $stmt) {
     $root->exec($stmt);
 }
 echo "Database `{$c['name']}` ready.\n";
