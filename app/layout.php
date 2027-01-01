@@ -226,6 +226,7 @@ function site_footer(): string
       <div class="relative border-t border-steel-foreground/10">
         <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-steel-foreground/55 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>&copy; <?= date('Y') ?> <?= e($s['legalName']) ?>. All rights reserved.</p>
+          <p>Designed &amp; Developed by <a href="https://maitreyiinfotech.com/" target="_blank" rel="noopener" class="transition-colors hover:text-steel-foreground">Maitreyi Infotech</a></p>
           <a href="<?= url('/admin') ?>" data-no-ajax class="transition-colors hover:text-steel-foreground">Team dashboard</a>
         </div>
       </div>
