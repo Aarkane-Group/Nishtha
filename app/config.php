@@ -21,7 +21,7 @@ return [
     ],
 
     // MySQL database (XAMPP defaults). Create it with: php database/install.php
-    // Do NOT put the live login here: a deploy overwrites this file. Use nishtha-config.php (see README).
+    // Do NOT put the live login here: a deploy overwrites this file. Use app/config.local.php (see README).
     'db' => [
         'host' => '127.0.0.1',
         'port' => 3306,

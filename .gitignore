@@ -1,3 +1,5 @@
+# Live settings with the database password: never commit
+app/config.local.php
 storage/cache/*
 storage/*.sqlite
 uploads/*

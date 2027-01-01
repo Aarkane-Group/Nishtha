@@ -7,16 +7,16 @@
  */
 
 /**
- * Settings from app/config.php, overridden by nishtha-config.php in the folder above the site, if present.
- * The live server keeps its database login there: outside git, so a deploy can never overwrite it.
+ * Settings from app/config.php, overridden by app/config.local.php if present.
+ * The live server keeps its database login there: it is in .gitignore, so a deploy does not overwrite it.
  */
 function cfg(string $key, $default = null)
 {
     static $config;
     if ($config === null) {
         $config = require __DIR__ . '/config.php';
-        $override = dirname(__DIR__, 2) . '/nishtha-config.php';
-        if (@is_file($override)) {
+        $override = __DIR__ . '/config.local.php';
+        if (is_file($override)) {
             $config = array_replace_recursive($config, (array) require $override);
         }
     }

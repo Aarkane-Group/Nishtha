@@ -12,8 +12,8 @@ and MySQL/MariaDB (XAMPP works as is).
    - `--reimport` replaces the content tables with a fresh copy of `database/content.sql`.
    - Alternatively import `database/schema.sql` then `database/content.sql` in phpMyAdmin (content snapshot, no accounts).
 3. Local database settings are in `app/config.php` (`db`: host, name, user, pass).
-   **Live server:** never edit `app/config.php` there, since a deploy overwrites it. Create `nishtha-config.php` in the folder
-   *above* the site (next to `public_html`); its values override `app/config.php`:
+   **Live server:** never edit `app/config.php` there, since a deploy overwrites it. Create `app/config.local.php`
+   next to it; its values override `app/config.php`. It is in `.gitignore`, so keep your own copy of the login:
    ```php
    <?php
    return ['db' => ['host' => '127.0.0.1', 'name' => '…', 'user' => '…', 'pass' => '…']];
